@@ -83,6 +83,11 @@ dotnet msbuild "SpyNote V6.4\SpyNote V6.4\SpyNote V6.4.vbproj" /t:Build /p:Confi
 ```
 
 ### ۳) اجرا
+**فایل پرتابگر (ساده):**
+- دابل کلیک روی **`Avesta-Launch.bat`** (در ریشه‌ی پروژه) — پنل را می‌سازد و اجرا می‌کند.
+- یا برای اجرای ادمین: `Launch-Avesta-Admin.vbs`.
+
+**از خط فرمان:**
 ```powershell
 cd "path\to\AvestaAndroidRAT-Desktop"
 .\start-desktop.ps1        # دسکتاپ
