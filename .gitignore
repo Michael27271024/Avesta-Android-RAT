@@ -1,0 +1,27 @@
+# Node / Electron
+node_modules/
+dist-electron/
+dist-renderer/
+release/
+*.log
+
+# .NET build output
+bin/
+obj/
+*.user
+
+# Crash logs
+AVESTA_crash.log
+
+# Android build artifacts
+Resources/Imports/Payload/Avesta_Builds/
+Resources/Imports/Payload/*.keystore
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# IDE
+.vscode/
+.idea/

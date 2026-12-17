@@ -1,0 +1,59 @@
+:root {
+  --bg: #120b26;
+  --bg-2: #191039;
+  --surface: #221648;
+  --surface-2: #2b1c5c;
+  --violet: #7c5cf6;
+  --violet-bright: #9a7dff;
+  --cyan: #40c0ff;
+  --emerald: #40e0ae;
+  --rose: #ff6b8a;
+  --text: #e6e0f6;
+  --text-dim: #9b8fc7;
+  --border: #352658;
+  --radius: 14px;
+  --shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+  font-family: "Segoe UI", Tahoma, "Vazirmatn", "B Nazanin", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.shell {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 26px 30px;
+  line-height: 1.55;
+  background:
+    radial-gradient(1100px 500px at 85% -10%, rgba(124, 92, 246, 0.16), transparent 60%),
+    radial-gradient(900px 420px at 0% 110%, rgba(64, 192, 255, 0.10), transparent 55%),
+    var(--bg);
+}
