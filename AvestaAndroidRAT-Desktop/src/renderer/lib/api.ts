@@ -179,6 +179,9 @@ export const api = {
     start: async (id: string): Promise<void> => {
       await call<unknown>("/build", { method: "POST", body: JSON.stringify({ id }) });
     },
+    remove: async (id: string): Promise<void> => {
+      await call<unknown>("/build", { method: "DELETE", body: JSON.stringify({ id }) });
+    },
     create: async (name: string, port: string, icon?: string, opts?: { hidable?: boolean; autoStart?: boolean; admin?: boolean; template?: string }): Promise<void> => {
       await call<unknown>("/build", { method: "POST", body: JSON.stringify({ name, port, icon, template: opts?.template, ...opts }) });
     },

@@ -39,6 +39,12 @@ export default function BuildPage() {
     setTimeout(refresh, 3000);
   };
 
+  const remove = async (id: string) => {
+    if (!window.confirm("حذف این کلاینت ساخته‌شده؟ (فایل APK هم حذف می‌شود)")) return;
+    await api.build.remove(id);
+    refresh();
+  };
+
   return (
     <div>
       <PageHead title="ساخت APK" subtitle="ساخت و مدیریت کلاینت‌های اندروید" />
@@ -67,6 +73,9 @@ export default function BuildPage() {
                   )}
                   <Button variant="ghost" onClick={() => start(j.id)} disabled={j.status === "building"}>
                     ساخت دوباره
+                  </Button>
+                  <Button variant="danger" onClick={() => remove(j.id)} disabled={j.status === "building"}>
+                    🗑 حذف
                   </Button>
                 </div>
               ))}

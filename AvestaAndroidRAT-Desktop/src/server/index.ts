@@ -8,7 +8,7 @@ import { WebSocketServer } from "ws";
 import { spawnSync } from "child_process";
 import dgram from "dgram";
 import { appendFileSync } from "fs";
-import { existsSync, mkdirSync, copyFileSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, copyFileSync, readFileSync, writeFileSync, rmSync } from "fs";
 import { join, dirname } from "path";
 import { realBuild, type BuildTemplateOpts, type BuildServerConfig } from "./buildApk";
 import { BUILD_TEMPLATES, getTemplate } from "./templates";
@@ -372,6 +372,20 @@ const handler = async (req: IncomingMessage, res: ServerResponse) => {
         }
         return json(res, 200, q.get("deviceId") ? keylogs.filter((k) => k.deviceId === q.get("deviceId")) : keylogs);
       case "build":
+        if (method === "DELETE") {
+          const b = await readBody(req);
+          const id = typeof b?.id === "string" ? b.id : (q.get("id") ?? "");
+          const idx = builds.findIndex((x) => x.id === id);
+          if (idx >= 0) {
+            const removed = builds.splice(idx, 1)[0];
+            const outPath = (removed as any).outputPath;
+            if (typeof outPath === "string" && existsSync(outPath)) {
+              try { rmSync(outPath, { force: true }); } catch { /* ignore */ }
+            }
+            saveHistory();
+          }
+          return json(res, 200, builds);
+        }
         if (method === "POST") {
           const b = await readBody(req);
           if (b.name) {
