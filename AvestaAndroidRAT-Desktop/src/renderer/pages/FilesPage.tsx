@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, type RemoteFile } from "../lib/api";
+import { api, bridgeWsUrl, type RemoteFile } from "../lib/api";
 import { PageHead, Card, Button, Badge, EmptyState } from "../components/ui";
 
 export default function FilesPage() {
@@ -14,27 +14,32 @@ export default function FilesPage() {
   }, []);
 
   useEffect(() => {
-    let ws: WebSocket;
-    try {
-      ws = new WebSocket("ws://127.0.0.1:7744");
-    } catch {
-      return;
-    }
-    ws.onmessage = (ev) => {
-      if (typeof ev.data === "string") {
-        try {
-          const m = JSON.parse(ev.data);
-          if (m.type === "frame-meta" && m.kind === "filepreview" && previewRef.current) {
-            // binary frame follows
-          }
-        } catch { /* ignore */ }
-      } else if (previewRef.current) {
-        const blob = new Blob([ev.data], { type: "image/png" });
-        previewRef.current.src = URL.createObjectURL(blob);
-        setHasPreview(true);
+    let closed = false;
+    let ws: WebSocket | undefined;
+    (async () => {
+      const url = await bridgeWsUrl();
+      if (!url || closed) return;
+      try {
+        ws = new WebSocket(url);
+      } catch {
+        return;
       }
-    };
-    return () => { try { ws.close(); } catch { /* ignore */ } };
+      ws.onmessage = (ev) => {
+        if (typeof ev.data === "string") {
+          try {
+            const m = JSON.parse(ev.data);
+            if (m.type === "frame-meta" && m.kind === "filepreview" && previewRef.current) {
+              // binary frame follows
+            }
+          } catch { /* ignore */ }
+        } else if (previewRef.current) {
+          const blob = new Blob([ev.data], { type: "image/png" });
+          previewRef.current.src = URL.createObjectURL(blob);
+          setHasPreview(true);
+        }
+      };
+    })();
+    return () => { closed = true; try { ws?.close(); } catch { /* ignore */ } };
   }, []);
 
   const newFolder = async () => {

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { bridgeWsUrl } from "./api";
 
 // Live-refresh hook: updates data on every WebSocket event,
 // with a slow polling fallback so the UI stays fresh even if WS drops.
@@ -8,9 +9,11 @@ export function useLiveRefresh(onEvent: () => void, enabled = true) {
     let ws: WebSocket | undefined;
     let timer: number | undefined;
 
-    const connect = () => {
+    const connect = async () => {
+      const url = await bridgeWsUrl();
+      if (!url) return;
       try {
-        ws = new WebSocket("ws://127.0.0.1:7744");
+        ws = new WebSocket(url);
       } catch {
         return;
       }
@@ -23,7 +26,7 @@ export function useLiveRefresh(onEvent: () => void, enabled = true) {
       };
     };
 
-    connect();
+    void connect();
     timer = window.setInterval(onEvent, 10000); // safety fallback
 
     return () => {

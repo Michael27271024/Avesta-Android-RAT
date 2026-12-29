@@ -1,15 +1,19 @@
 import { useEffect, useState } from "react";
 import { PageHead, Card } from "../components/ui";
+import { bridgeBase, bridgeToken } from "../lib/api";
 
 export default function QrPage() {
   const [url, setUrl] = useState("");
   const [qr, setQr] = useState("");
 
   useEffect(() => {
-    const u = `http://127.0.0.1:7744/api/auth`;
-    setUrl(u);
-    // simple QR via QRServer API (public demo service)
-    setQr(`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(u)}`);
+    (async () => {
+      const base = await bridgeBase();
+      const token = await bridgeToken();
+      const u = `${base}/auth?token=${encodeURIComponent(token)}`;
+      setUrl(u);
+      setQr(`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(u)}`);
+    })();
   }, []);
 
   return (

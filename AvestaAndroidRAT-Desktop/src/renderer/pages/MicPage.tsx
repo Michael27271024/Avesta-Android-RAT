@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PageHead, Card, Button, Select } from "../components/ui";
+import { bridgeWsUrl } from "../lib/api";
 
 export default function MicPage() {
   const [bytes, setBytes] = useState(0);
@@ -8,38 +9,43 @@ export default function MicPage() {
   const bufferRef = useRef<number[]>([]);
 
   useEffect(() => {
-    let ws: WebSocket;
-    try {
-      ws = new WebSocket("ws://127.0.0.1:7744");
-    } catch {
-      return;
-    }
-    ws.binaryType = "arraybuffer";
-    ws.onmessage = (ev) => {
-      if (typeof ev.data === "string") {
-        try {
-          const m = JSON.parse(ev.data);
-          if (m.type === "frame-meta" && (m.kind === "audio" || m.kind === "mic")) pendingRef.current = m.size;
-        } catch { /* ignore */ }
-      } else {
-        const arr = new Uint8Array(ev.data as ArrayBuffer);
-        setBytes((b) => b + (pendingRef.current ?? arr.length));
-        pendingRef.current = null;
-        // append to playback buffer
-        try {
-          if (!audioCtxRef.current) audioCtxRef.current = new AudioContext();
-          const ctx = audioCtxRef.current;
-          const buf = ctx.createBuffer(1, arr.length, 8000);
-          const ch = buf.getChannelData(0);
-          for (let i = 0; i < arr.length; i++) ch[i] = (arr[i] - 128) / 128;
-          const src = ctx.createBufferSource();
-          src.buffer = buf;
-          src.connect(ctx.destination);
-          src.start();
-        } catch { /* ignore */ }
+    let closed = false;
+    let ws: WebSocket | undefined;
+    (async () => {
+      const url = await bridgeWsUrl();
+      if (!url || closed) return;
+      try {
+        ws = new WebSocket(url);
+      } catch {
+        return;
       }
-    };
-    return () => { try { ws.close(); } catch { /* ignore */ } };
+      ws.binaryType = "arraybuffer";
+      ws.onmessage = (ev) => {
+        if (typeof ev.data === "string") {
+          try {
+            const m = JSON.parse(ev.data);
+            if (m.type === "frame-meta" && (m.kind === "audio" || m.kind === "mic")) pendingRef.current = m.size;
+          } catch { /* ignore */ }
+        } else {
+          const arr = new Uint8Array(ev.data as ArrayBuffer);
+          setBytes((b) => b + (pendingRef.current ?? arr.length));
+          pendingRef.current = null;
+          // append to playback buffer
+          try {
+            if (!audioCtxRef.current) audioCtxRef.current = new AudioContext();
+            const ctx = audioCtxRef.current;
+            const buf = ctx.createBuffer(1, arr.length, 8000);
+            const ch = buf.getChannelData(0);
+            for (let i = 0; i < arr.length; i++) ch[i] = (arr[i] - 128) / 128;
+            const src = ctx.createBufferSource();
+            src.buffer = buf;
+            src.connect(ctx.destination);
+            src.start();
+          } catch { /* ignore */ }
+        }
+      };
+    })();
+    return () => { closed = true; try { ws?.close(); } catch { /* ignore */ } };
   }, []);
 
   return (

@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, shell, nativeImage, clipboard } from "electron";
 import { join } from "path";
+import { existsSync, readFileSync } from "fs";
 import { spawn, type ChildProcess } from "child_process";
 
 const isDev = process.env.NODE_ENV === "development";
@@ -7,11 +8,35 @@ const isDev = process.env.NODE_ENV === "development";
 let mainWindow: BrowserWindow | null = null;
 let backendProc: ChildProcess | null = null;
 
+const runtimeFile = () => join(app.getPath("userData"), "avesta-runtime.json");
+
+function waitForRuntime(timeoutMs = 8000): Promise<any | null> {
+  const f = runtimeFile();
+  const start = Date.now();
+  return new Promise((resolve) => {
+    const tick = () => {
+      try {
+        if (existsSync(f)) {
+          resolve(JSON.parse(readFileSync(f, "utf8")));
+          return;
+        }
+      } catch { /* ignore */ }
+      if (Date.now() - start > timeoutMs) return resolve(null);
+      setTimeout(tick, 150);
+    };
+    tick();
+  });
+}
+
 function startBackend(): void {
   if (backendProc) return;
   const serverPath = join(__dirname, "../server/index.js");
   try {
-    backendProc = spawn("node", [serverPath], { stdio: "ignore", windowsHide: true });
+    backendProc = spawn("node", [serverPath], {
+      stdio: "ignore",
+      windowsHide: true,
+      env: { ...process.env, AVESTA_RUNTIME_FILE: runtimeFile() },
+    });
     console.log(`[main] backend spawned: ${serverPath}`);
   } catch (err) {
     console.error("[main] failed to spawn backend", err);
@@ -57,12 +82,15 @@ function createWindow(): void {
   ipcMain.on("explorer:open", (_e, p) => { if (typeof p === "string") shell.openPath(p); });
   ipcMain.on("clipboard:copy", (_e, t) => { if (typeof t === "string") clipboard.writeText(t); });
 
-  // Bridge to the .NET backend (placeholder until the local service is wired)
-  ipcMain.handle("backend:ping", async () => ({
-    ok: true,
-    app: "Avesta Android RAT",
-    note: "Backend bridge placeholder",
-  }));
+  let runtimeInfo: unknown = null;
+  ipcMain.handle("runtime:get", async () => {
+    if (!runtimeInfo) runtimeInfo = await waitForRuntime();
+    return runtimeInfo;
+  });
+  ipcMain.handle("backend:ping", async () => {
+    const info = await waitForRuntime();
+    return { ok: !!info, app: "Avesta Android RAT", note: info ? "Backend connected" : "Backend offline" };
+  });
 
   mainWindow.once("ready-to-show", () => mainWindow?.show());
 

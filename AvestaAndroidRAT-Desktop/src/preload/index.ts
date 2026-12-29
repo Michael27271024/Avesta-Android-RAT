@@ -24,6 +24,9 @@ const api = {
   backend: {
     ping: () => ipcRenderer.invoke("backend:ping"),
   } satisfies BackendBridge,
+  runtime: {
+    get: () => ipcRenderer.invoke("runtime:get"),
+  },
 };
 
 contextBridge.exposeInMainWorld("avesta", api);

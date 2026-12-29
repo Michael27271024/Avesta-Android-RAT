@@ -21,6 +21,9 @@ declare global {
       backend: {
         ping: () => Promise<{ ok: boolean; app: string; note: string }>;
       };
+      runtime: {
+        get: () => Promise<any>;
+      };
     };
   }
 }

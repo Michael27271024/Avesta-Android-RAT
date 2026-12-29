@@ -62,6 +62,7 @@ export interface BuildJob {
   status: "ready" | "building" | "done" | "error";
   builds: number;
   outputPath?: string;
+  error?: string;
 }
 
 export interface AppSettings {
@@ -75,13 +76,54 @@ export interface AppSettings {
   mode: string;
 }
 
-const BASE = "http://127.0.0.1:7744/api";
-const TOKEN = localStorage.getItem("avesta_token") || "avesta-default-token";
+export interface BridgeInfo {
+  httpUrl: string;
+  wsUrl: string;
+  token: string;
+}
+
+let bridgePromise: Promise<BridgeInfo | null> | null = null;
+
+async function getBridge(): Promise<BridgeInfo | null> {
+  if (!bridgePromise) {
+    bridgePromise = (async () => {
+      try {
+        const r = await window.avesta?.runtime?.get();
+        if (r && r.httpUrl && r.token) {
+          return {
+            httpUrl: String(r.httpUrl),
+            wsUrl: String(r.wsUrl ?? r.httpUrl.replace(/^http/, "ws")),
+            token: String(r.token),
+          };
+        }
+      } catch { /* ignore */ }
+      return null;
+    })();
+  }
+  return bridgePromise;
+}
+
+export async function bridgeBase(): Promise<string> {
+  const b = await getBridge();
+  return `${b?.httpUrl ?? "http://127.0.0.1:7744"}/api`;
+}
+
+export async function bridgeToken(): Promise<string> {
+  const b = await getBridge();
+  return b?.token ?? "";
+}
+
+export async function bridgeWsUrl(): Promise<string | null> {
+  const b = await getBridge();
+  if (!b) return null;
+  return `${b.wsUrl}?token=${encodeURIComponent(b.token)}`;
+}
 
 async function call<T>(path: string, init?: RequestInit): Promise<T | null> {
   try {
-    const res = await fetch(`${BASE}${path}`, {
-      headers: { "Content-Type": "application/json", "x-avesta-token": TOKEN },
+    const [base, token] = await Promise.all([bridgeBase(), bridgeToken()]);
+    const res = await fetch(`${base}${path}`, {
+      headers: { "Content-Type": "application/json", "x-avesta-token": token },
       ...init,
     });
     if (!res.ok) return null;
@@ -137,9 +179,13 @@ export const api = {
     start: async (id: string): Promise<void> => {
       await call<unknown>("/build", { method: "POST", body: JSON.stringify({ id }) });
     },
-    create: async (name: string, port: string, icon?: string, opts?: { hidable?: boolean; autoStart?: boolean }): Promise<void> => {
-      await call<unknown>("/build", { method: "POST", body: JSON.stringify({ name, port, icon, ...opts }) });
+    create: async (name: string, port: string, icon?: string, opts?: { hidable?: boolean; autoStart?: boolean; admin?: boolean; template?: string }): Promise<void> => {
+      await call<unknown>("/build", { method: "POST", body: JSON.stringify({ name, port, icon, template: opts?.template, ...opts }) });
     },
+  },
+  templates: {
+    list: async (): Promise<{ id: string; name: string; emoji: string; label: string; description: string }[]> =>
+      (await call<any[]>("/templates")) ?? [],
   },
   settings: {
     get: async (): Promise<AppSettings> => (await call<AppSettings>("/settings")) ?? settingsSample,

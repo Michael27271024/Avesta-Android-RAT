@@ -168,12 +168,14 @@
   1. Decode کردن استاب APK
   2. وصله‌ی `<label>` مانیفست (نام برنامه)
   3. اعمال گزینه‌های شخصی‌سازی
-  4. Rebuild دوباره
-  5. امضای **v1/v2/v3** با `apksigner`
+  4. تزریق **bootstrap رمزنگاری‌شده** (AES-GCM) برای پنهان‌سازی آدرس سرور + nonce پلی‌مورفیک
+  5. Rebuild دوباره
+  6. امضای **v1/v2/v3** با `apksigner` (یا fallback: `uber-apk-signer.jar` / `jarsigner`)
 - **شخصی‌سازی کامل**:
   - نام کلاینت و نام نمایشی روی گوشی
   - پورت سرور (پیش‌فرض `7744`)
   - آیکون اختصاصی (اختیاری)
+  - **قالب ظاهری (Disguise)** — انتخاب از ۶ قالب آماده (Instagram VIP، Chrome، System Update، Google Play Services، Telegram Plus، Calculator) که نام نمایشی، آیکون/لانچر و alias مخفی را اعمال می‌کند
 - **گزینه‌های پیشرفته (Toggle)**:
   - `پنهان‌سازی آیکون` — حذف آیکون از منوی برنامه‌ها (با حذف `LAUNCHER` intent-filter)
   - `شروع خودکار` — افزودن `RECEIVE_BOOT_COMPLETED` برای اجرا بعد از بوت دستگاه
@@ -182,11 +184,30 @@
 - **نمایش در اکسپلورر** — باز کردن پوشه‌ی خروجی
 - **اشتراک‌گذاری** — کپی و باز کردن مسیر فایل خروجی
 
-### 🔐 امنیت
+### 🔐 امنیت (نسخه‌ی ۲)
 
-- احراز هویت با **توکن** در سطح پل محلی
-- رمزنگاری **AES** روی پل محلی بین پنل و موتور
+- **پل محلی امن**: پورت تصادفی در هر اجرا + توکن فقط به‌صورت `SHA-256` هش‌شده + مقایسه‌ی ثابت‌زمانی
+- **رمزنگاری AES-256-GCM** (IV تصادفی + تگ صحت‌سنجی) به‌جای CBC
+- **پروتکل v2**: تبادل کلید `X25519` (ECDH) + پاکت `AES-GCM` + امضای `HMAC-SHA256` روی `/api/v2/*` با نشست و TTL
+- **CORS بسته** + نرخ‌محدودسازی + هدرهای امنیتی (no-store / nosniff / CSP) + وب‌سوکت با احراز هویت
+- **TLS اختیاری**: `AVESTA_TLS=1` برای سرو HTTPS/wss (با openssl)
 - آماده برای اتصال امن از اینترنت از طریق Tunnel (ngrok و مشابه)
+
+### 🖋️ نصب امضاکننده (Signer)
+
+امضای APK به یکی از این ابزارها نیاز دارد (اولویت با apksigner است):
+
+1. **Android SDK build-tools (ترجیحی)** — `apksigner` + `zipalign`:
+   - Android Studio → SDK Manager → نصب `Android SDK Build-Tools` (مثلاً 34.0.0)
+   - یا دانلود از: https://dl.google.com/android/repository/build-tools_r34-windows.zip
+   - مطمئن شوید `apksigner.bat` و `zipalign.exe` در `build-tools/<version>/` باشند
+2. **uber-apk-signer (fallback خودکار)** — یک JAR که خودش apksigner و zipalign را همراه دارد:
+   - دانلود: https://github.com/patrickfav/uber-apk-signer/releases → `uber-apk-signer-1.3.0.jar`
+   - نام فایل را به `uber-apk-signer.jar` تغییر دهید و در `Resources/Imports/Payload/` قرار دهید
+   - پیش‌نیاز: JVM (java) نصب‌شده
+3. **jarsigner** — موجود در JDK (حالت آخرینی)
+
+پنل هنگام ساخت، به‌ترتیب apksigner → uber-apk-signer → jarsigner را جستجو می‌کند. در صورت نبود ابزار امضا، ساخت به‌صورت صادقانه با خطای `sign: ...` گزارش می‌شود.
 
 ---
 
@@ -367,15 +388,16 @@ dotnet msbuild "SpyNote V6.4\SpyNote V6.4\SpyNote V6.4.vbproj" /t:Build /p:Confi
 
 ### گام ۳ — اجرا
 
-**ساده (پیشنهادی):** دابل کلیک روی `Avesta-Launch.bat` یا `Launch-Avesta-Admin.vbs` (برای اجرای با سطح دسترسی ادمین).
+**ساده (پیشنهادی):** دابل کلیک روی `Avesta.bat` در ریشه‌ی پروژه (اجرای دسکتاپ). برای اجرا با دسترسی ادمین، روی `Avesta.bat` راست‌کلیک کنید ← «Run as administrator».
 
-**از خط فرمان:**
+**لانچر یکپارچه (ریشه):**
 ```powershell
-cd AvestaAndroidRAT-Desktop
-.\start-desktop.ps1        # اجرای دسکتاپ (Electron)
-# یا
-.\start-web.ps1            # پیش‌نمایش وب (http://localhost:4173)
+powershell -ExecutionPolicy Bypass -File .\Avesta.ps1               # دسکتاپ (Electron)
+powershell -ExecutionPolicy Bypass -File .\Avesta.ps1 -Mode web     # پیش‌نمایش وب (http://localhost:4173)
+powershell -ExecutionPolicy Bypass -File .\Avesta.ps1 -BuildOnly    # فقط بیلد
 ```
+
+> **امتیاز:** لانچر به‌طور خودکار سطح دسترسی را به ارث می‌برد — اگر با ادمین اجرا شود، برنامه هم با ادمین اجرا می‌شود؛ وگرنه عادی. با پرچم `-Admin` می‌توانید ارتفاع (elevation) را اجباری کنید.
 
 ### اجرا در حالت توسعه (Development Mode)
 
@@ -485,15 +507,12 @@ ngrok tcp 7744
 
 ```
 Avesta Android RAT
-├── AvestaLaunch.bat                  ← لانچر ساده
-├── Launch-Avesta-Admin.vbs            ← لانچر با سطح ادمین
-├── run-debug.ps1                      ← اسکریپت اجرای دیباگ
+├── Avesta.bat                         ← لانچر یکپارچه (دابل‌کلیک)
+├── Avesta.ps1                         ← لانچر اصلی (portable) — تمام حالت‌های اجرا
 ├── README.md                          ← همین مستندات
 ├── AvestaAndroidRAT-Desktop/          ← پنل (Electron/React/TS)
 │   ├── package.json
 │   ├── COMMANDS.md                    ← مستندات پروتکل
-│   ├── start-desktop.ps1              ← اجرای دسکتاپ
-│   ├── start-web.ps1                  ← اجرای وب
 │   ├── vite.config.ts
 │   ├── tsconfig.json / tsconfig.electron.json
 │   ├── build/                         ← تنظیمات بیلد
@@ -508,8 +527,12 @@ Avesta Android RAT
 │       ├── main/index.ts               ← فرایند اصلی Electron
 │       ├── preload/                    ← پیش‌بارگذاری (IPC Bridge)
 │       ├── server/
-│       │   ├── index.ts                ← سرور محلی HTTP + WebSocket
-│       │   └── buildApk.ts             ← موتور ساخت APK (apktool + apksigner)
+│       │   ├── index.ts                ← سرور محلی HTTP + WebSocket (+ v2)
+│       │   ├── security.ts             ← AES-GCM، هش توکن، مقایسه‌ی ثابت‌زمانی
+│       │   ├── transport.ts            ← X25519 + پاکت AES-GCM/HMAC (v2)
+│       │   ├── templates.ts            ← قالب‌های ظاهری بیلد
+│       │   ├── tls.ts                  ← گواهی self-signed برای حالت TLS
+│       │   └── buildApk.ts             ← موتور ساخت APK (apktool + apksigner/uber-apk-signer)
 │       ├── renderer/
 │       │   ├── App.tsx
 │       │   ├── main.tsx
@@ -548,9 +571,8 @@ Avesta Android RAT
 │       └── ...
 ├── Resources/                          ← منابع (فایل‌ها، آیکون‌ها، کلاینت‌های نمونه)
 │   ├── Audio/
-│   ├── Clients/                        ← کلاینت‌های ساخته‌شده (بر اساس IMEI)
 │   ├── Icons/                          ← آیکون‌های UI
-│   └── Imports/
+│   └── Imports/                        ← شامل stub.apk + uber-apk-signer.jar
 └── lib/                                ← وابستگی‌های DLL
     └── PT/
 ```
@@ -560,10 +582,10 @@ Avesta Android RAT
 ## 🗂️ ساختار پروژه
 ```
 Avesta Android RAT
+├── Avesta.bat / Avesta.ps1    ← لانچر یکپارچه (ریشه)
 ├── AvestaAndroidRAT-Desktop/   ← پنل (Electron/React/TS)
 │   ├── src/main, preload, server, renderer, shared
-│   ├── COMMANDS.md
-│   └── start-desktop.ps1 / start-web.ps1
+│   └── COMMANDS.md
 ├── SpyNote V6.4/               ← موتور VB
 ├── Resources/                  ← منابع
 ├── builder/                    ← سازنده‌ی کلاینت
@@ -575,8 +597,9 @@ Avesta Android RAT
 
 ## � امنیت و احراز هویت
 
-- **احراز هویت با توکن** — پل محلی برای جلوگیری از دسترسی غیرمجاز به توکن نیاز دارد.
-- **رمززنگاری AES** روی پل محلی بین پنل و موتور.
+- **احراز هویت با توکن** — هش `SHA-256` + مقایسه‌ی ثابت‌زمانی.
+- **رمزنگاری AES-256-GCM** + تبادل کلید `X25519` (پروتکل v2) + امضای `HMAC-SHA256`.
+- **CORS بسته** + نرخ‌محدودسازی + هدرهای امنیتی + `TLS` (با `AVESTA_TLS=1`).
 - **انتقال امن** از طریق Tunnel برای اتصال از اینترنت.
 - **توصیه‌ی امنیتی:** در محیط‌های واقعی، حتماً رمز توکن پیش‌فرض را تغییر دهید و از Tunnel با رمزنگاری استفاده کنید. هرگز پروژه را روی سرور عمومی بدون محافظت اجرا نکنید.
 

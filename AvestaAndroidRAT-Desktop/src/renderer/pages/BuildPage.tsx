@@ -23,11 +23,14 @@ export default function BuildPage() {
   const [hidable, setHidable] = useState(false);
   const [autoStart, setAutoStart] = useState(false);
   const [admin, setAdmin] = useState(false);
+  const [template, setTemplate] = useState("instagram-vip");
+  const [templates, setTemplates] = useState<{ id: string; name: string; emoji: string; description: string }[]>([]);
 
   const refresh = () => api.build.list().then(setJobs);
 
   useEffect(() => {
     refresh();
+    api.templates.list().then(setTemplates);
   }, []);
 
   const start = async (id: string) => {
@@ -54,6 +57,7 @@ export default function BuildPage() {
                     <small>پورت {j.port} · {j.builds} نسخه</small>
                   </div>
                   <Badge tone={statusTone[j.status]}>{statusLabel[j.status]}</Badge>
+                  {j.status === "error" && j.error && <div className="build-output error">⚠️ {j.error}</div>}
                   {j.outputPath && <div className="build-output">📦 {j.outputPath}</div>}
                   {j.outputPath && (
                     <>
@@ -88,12 +92,21 @@ export default function BuildPage() {
               <span className="field-label">مسیر آیکون (اختیاری)</span>
               <input className="input" dir="ltr" value={icon} onChange={(e) => setIcon(e.target.value)} placeholder="C:\path\icon.png" />
             </label>
+            <label className="field">
+              <span className="field-label">قالب ظاهری</span>
+              <select className="input" value={template} onChange={(e) => setTemplate(e.target.value)}>
+                {templates.length === 0 && <option value="instagram-vip">📸 Instagram VIP</option>}
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>{t.emoji} {t.name}</option>
+                ))}
+              </select>
+            </label>
             <div className="stack gap-sm">
               <label className="toggle-row"><span>پنهان‌سازی آیکون</span><input type="checkbox" className="toggle" checked={hidable} onChange={(e) => setHidable(e.target.checked)} /></label>
               <label className="toggle-row"><span>شروع خودکار</span><input type="checkbox" className="toggle" checked={autoStart} onChange={(e) => setAutoStart(e.target.checked)} /></label>
               <label className="toggle-row"><span>مدیر دستگاه (ضدحذف)</span><input type="checkbox" className="toggle" checked={admin} onChange={(e) => setAdmin(e.target.checked)} /></label>
             </div>
-            <Button onClick={async () => { if (!name.trim()) return; await api.build.create(name.trim(), port.trim(), icon.trim() || undefined, { hidable, autoStart, admin }); setName(""); setIcon(""); setHidable(false); setAutoStart(false); setAdmin(false); refresh(); setTimeout(refresh, 3000); }}>
+            <Button onClick={async () => { if (!name.trim()) return; await api.build.create(name.trim(), port.trim(), icon.trim() || undefined, { hidable, autoStart, admin, template }); setName(""); setIcon(""); setHidable(false); setAutoStart(false); setAdmin(false); refresh(); setTimeout(refresh, 3000); }}>
               شروع ساخت
             </Button>
           </div>
