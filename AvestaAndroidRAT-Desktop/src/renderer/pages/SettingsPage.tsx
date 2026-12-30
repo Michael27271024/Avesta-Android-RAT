@@ -21,7 +21,7 @@ export default function SettingsPage() {
   const openPort = async () => {
     if (!settings) return;
     const r = await api.openPort.run(settings.serverPort);
-    setPortMsg(r.ok ? "پورت باز شد ✅ (فایروال)" : "خطا: " + r.out.slice(0, 120));
+    setPortMsg(r.ok ? "پورت باز شد ✓ (فایروال)" : "خطا: " + r.out.slice(0, 120));
   };
 
   const updateTunnel = (field: keyof TunnelConfig, value: any) => {
@@ -31,11 +31,11 @@ export default function SettingsPage() {
 
   const tunnelTabs = [
     { key: "common", label: "عمومی", icon: "⚙" },
-    { key: "ngrokEnabled", label: "ngrok", icon: "🌐" },
-    { key: "frpEnabled", label: "FRP", icon: "⚡" },
-    { key: "cfEnabled", label: "Cloudflare", icon: "☁" },
-    { key: "sshEnabled", label: "SSH Tunnel", icon: "🔐" },
-    { key: "yggEnabled", label: "Yggdrasil", icon: "🕸" },
+    { key: "ngrokEnabled", label: "ngrok", icon: "◍" },
+    { key: "frpEnabled", label: "FRP", icon: "↯" },
+    { key: "cfEnabled", label: "Cloudflare", icon: "◌" },
+    { key: "sshEnabled", label: "SSH Tunnel", icon: "⛨" },
+    { key: "yggEnabled", label: "Yggdrasil", icon: "✳" },
   ] as const;
 
   const renderTunnelTab = () => {
@@ -179,24 +179,23 @@ export default function SettingsPage() {
           <Toggle label="شروع خودکار با ویندوز" checked={settings.autoStart} />
           <Toggle label="اعلان‌های سیستم" checked={settings.notifications} />
         </div>
-        <div className="page-actions" style={{ marginTop: 16 }}>
+        <div className="page-actions">
           <Button onClick={save}>ذخیره تنظیمات</Button>
-          <Button variant="ghost" onClick={openPort}>🔥 باز کردن پورت (فایروال)</Button>
+          <Button variant="ghost" onClick={openPort}>باز کردن پورت (فایروال)</Button>
         </div>
         {portMsg && <p className="subtitle">{portMsg}</p>}
       </Card>
 
       <Card title="تنظیمات تونل معکوس (C2 بدون IP عمومی)">
         <div className="stack gap-sm" style={{ marginBottom: 12 }}>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div className="tunnel-tabs">
             {tunnelTabs.map((tab) => (
               <button
                 key={tab.key}
-                className={`btn ${activeTunnelTab === tab.key ? "primary" : "ghost"}`}
+                className={`tunnel-tab ${activeTunnelTab === tab.key ? "active" : ""}`}
                 onClick={() => setActiveTunnelTab(tab.key as any)}
-                style={{ fontSize: 12, padding: "6px 12px" }}
               >
-                <span style={{ marginLeft: 6 }}>{tab.icon}</span>{tab.label}
+                <span className="tab-icon">{tab.icon}</span>{tab.label}
               </button>
             ))}
           </div>

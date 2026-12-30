@@ -1,6 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, bridgeBase, bridgeToken, type AppSettings } from "../lib/api";
 import { PageHead, Card, Button, Badge } from "../components/ui";
+
+interface GuideStep {
+  text: string;
+  copy?: string;
+}
 
 interface Guide {
   id: string;
@@ -8,7 +13,7 @@ interface Guide {
   badge: string;
   tone: "green" | "cyan" | "violet" | "gray";
   when: string;
-  steps: string[];
+  steps: GuideStep[];
 }
 
 const GUIDES: Guide[] = [
@@ -17,16 +22,16 @@ const GUIDES: Guide[] = [
     title: "Cloudflare Tunnel (دامنه ثابت — پیشنهادی)",
     badge: "بهترین",
     tone: "green",
-    when: "وقتی یک دامنه (مثلاً example.com) داری و می‌خواهی سرور روی اینترنت در دسترس باشد بدون IP عمومی.",
+    when: "وقتی یک دامنه (مثلاً example.com) داری و می‌خواهی سرور روی اینترنت در دسترس باشد بدون نیاز به IP عمومی.",
     steps: [
-      "در Cloudflare یک حساب بساز و دامنه‌ات را Add کنید.",
-      "cloudflared را نصب کن: winget install Cloudflare.cloudflared",
-      "احراز هویت: cloudflared tunnel login",
-      "تونل بساز: cloudflared tunnel create avesta",
-      "مسیر را وصل کن: cloudflared tunnel route dns avesta c2.example.com",
-      "اجرای تونل به پنل: cloudflared tunnel run --url http://127.0.0.1:7744 avesta",
-      "در تنظیمات برنامه، آدرس سرور را c2.example.com و پورت 443 بگذار.",
-      "در صفحه «ساخت APK» همان آدرس را وارد کن تا داخل کلاینت تزریق شود.",
+      { text: "در Cloudflare یک حساب بساز و دامنه‌ات را Add کنید." },
+      { text: "cloudflared را نصب کن:", copy: "winget install Cloudflare.cloudflared" },
+      { text: "احراز هویت در Cloudflare:", copy: "cloudflared tunnel login" },
+      { text: "تونل بساز:", copy: "cloudflared tunnel create avesta" },
+      { text: "دامنه را به تونل وصل کن (c2.example.com را با دامنه‌ی خود جایگزین کن):", copy: "cloudflared tunnel route dns avesta c2.example.com" },
+      { text: "تونل را به پنل (پورت 7744) وصل کن:", copy: "cloudflared tunnel run --url http://127.0.0.1:7744 avesta" },
+      { text: "در تنظیمات برنامه، آدرس سرور را c2.example.com و پورت 443 بگذار." },
+      { text: "در صفحه «ساخت APK» همان آدرس را وارد کن تا داخل کلاینت تزریق شود." },
     ],
   },
   {
@@ -36,11 +41,12 @@ const GUIDES: Guide[] = [
     tone: "cyan",
     when: "وقتی فقط دستگاه‌های خودت باید وصل شوند (آزمایشگاه/تست شخصی) و نمی‌خواهی چیزی عمومی باشد.",
     steps: [
-      "Tailscale را روی پنل و روی گوشی نصب کن (Play Store / APK).",
-      "با یک اکانت در هر دو لاگین کن.",
-      "در پنل، IP خصوصی خودت را ببین: tailscale ip -4 (مثلاً 100.x.y.z).",
-      "در تنظیمات برنامه، آدرس سرور را همان 100.x.y.z بگذار.",
-      "در «ساخت APK» همان IP را وارد کن؛ کلاینت فقط داخل شبکه‌ی خصوصی وصل می‌شود.",
+      { text: "Tailscale را روی پنل و روی گوشی نصب کن (Play Store / APK)." },
+      { text: "با یک اکانت در هر دو دستگاه لاگین کن." },
+      { text: "در پنل، IP خصوصی خودت را ببین:", copy: "tailscale ip -4" },
+      { text: "خروجی مثال: 100.x.y.z" },
+      { text: "در تنظیمات برنامه، آدرس سرور را همان 100.x.y.z بگذار." },
+      { text: "در «ساخت APK» همان IP را وارد کن؛ کلاینت فقط داخل شبکه‌ی خصوصی وصل می‌شود." },
     ],
   },
   {
@@ -50,11 +56,14 @@ const GUIDES: Guide[] = [
     tone: "violet",
     when: "وقتی سرور باید مستقل و همیشه روشن باشد و دامنه/گواهی TLS داری.",
     steps: [
-      "یک VPS بگیر (Ubuntu/Debian) و Node.js نصب کن.",
-      "پروژه را روی VPS کپی کن و سرور را اجرا کن (node dist-electron/server/index.js).",
-      "پشت Nginx/Caddy با TLS بگذار (wss/https).",
-      "DNS دامنه را به IP سرور اشاره بده.",
-      "در «ساخت APK» آدرس دامنه + پورت 443 را وارد کن.",
+      { text: "یک VPS بگیر (Ubuntu/Debian) و Node.js نصب کن:", copy: "curl -fsSL https://deb.nodesource.com/setup_18.x | sudo -E bash -" },
+      { text: "", copy: "sudo apt-get install -y nodejs" },
+      { text: "پروژه را روی VPS کپی کن:", copy: "scp -r . user@your-vps-ip:~/avesta-rat" },
+      { text: "وابستگی‌ها را نصب و بیلد کن:", copy: "ssh user@your-vps-ip \"cd ~/avesta-rat/AvestaAndroidRAT-Desktop && npm install && npm run build\"" },
+      { text: "سرور را اجرا کن:", copy: "cd ~/avesta-rat/AvestaAndroidRAT-Desktop && node dist-electron/server/index.js" },
+      { text: "پشت Nginx/Caddy با TLS بگذار (wss/https)." },
+      { text: "DNS دامنه را به IP سرور اشاره بده." },
+      { text: "در «ساخت APK» آدرس دامنه + پورت 443 را وارد کن." },
     ],
   },
   {
@@ -64,10 +73,10 @@ const GUIDES: Guide[] = [
     tone: "gray",
     when: "فقط برای تست سریع؛ آدرس هر بار عوض می‌شود و برای استفاده‌ی دائم مناسب نیست.",
     steps: [
-      "ngrok را نصب کن و اکانت بساز.",
-      "اجرا: ngrok http 7744",
-      "آدرس عمومی که می‌دهد (مثلاً https://xxxx.ngrok.io) را کپی کن.",
-      "همان آدرس را در «ساخت APK» وارد کن تا در کلاینت تزریق شود.",
+      { text: "ngrok را نصب کن و اکانت بساز." },
+      { text: "تونل را روی پورت 7744 اجرا کن:", copy: "ngrok tcp 7744" },
+      { text: "آدرس عمومی که ngrok می‌دهد (مثلاً 0.tcp.ngrok.io:12345) را کپی کن." },
+      { text: "همان آدرس را در «ساخت APK» وارد کن تا در کلاینت تزریق شود." },
     ],
   },
   {
@@ -77,13 +86,34 @@ const GUIDES: Guide[] = [
     tone: "cyan",
     when: "وقتی گوشی و پنل روی یک Wi-Fi هستند (خانه/آزمایشگاه).",
     steps: [
-      "IP محلی سیستم را از دکمه «تشخیص IP محلی» همین صفحه بگیر (مثلاً 192.168.1.5).",
-      "در تنظیمات، آدرس سرور را همان IP بگذار.",
-      "در «ساخت APK» همان IP را وارد کن.",
-      "در فایروال ویندوز پورت را باز کن (دکمه در تنظیمات).",
+      { text: "IP محلی سیستم را از دکمه «تشخیص IP محلی» همین صفحه بگیر (مثلاً 192.168.1.5)." },
+      { text: "در تنظیمات، آدرس سرور را همان IP بگذار." },
+      { text: "در «ساخت APK» همان IP را وارد کن." },
+      { text: "در فایروال ویندوز پورت 7744 را باز کن:", copy: "netsh advfirewall firewall add rule name=\"Avesta Server\" dir=in action=allow protocol=TCP localport=7744" },
     ],
   },
 ];
+
+const CopyButton = ({ text }: { text: string }) => {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = useCallback(async () => {
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }, [text]);
+
+  return (
+    <button
+      className="copy-btn"
+      onClick={handleCopy}
+      title="کپی کردن"
+      aria-label="کپی کردن متن"
+    >
+      {copied ? "کپی شد ✓" : "کپی"}
+    </button>
+  );
+};
 
 export default function ConnectPage() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
@@ -116,7 +146,7 @@ export default function ConnectPage() {
   };
 
   return (
-    <div>
+    <div className="connect-page">
       <PageHead
         title="راهنمای اتصال"
         subtitle="چطور کلاینت به سرور وصل شود — بدون IP عمومی هم ممکن است"
@@ -124,11 +154,11 @@ export default function ConnectPage() {
 
       <Card title="IP محلی این سیستم">
         <div className="stack gap-sm">
-          <p className="subtitle" style={{ margin: 0 }}>
+          <p className="subtitle subtitle-no-margin">
             برای اتصال در شبکه‌ی محلی (LAN)، IP سیستم را تشخیص بده و به‌عنوان آدرس سرور ذخیره کن.
           </p>
           <div className="page-actions">
-            <Button onClick={detectLan}>🔍 تشخیص IP محلی</Button>
+            <Button onClick={detectLan}>⌕ تشخیص IP محلی</Button>
             {lanIp && (
               <>
                 <Badge tone="cyan">{lanIp}</Badge>
@@ -141,14 +171,26 @@ export default function ConnectPage() {
       </Card>
 
       {GUIDES.map((g) => (
-        <div key={g.id} style={{ marginTop: 16 }}>
+        <div key={g.id} className="guide-card">
           <Card title={g.title}>
             <div className="stack gap-sm">
               <div><Badge tone={g.tone}>{g.badge}</Badge></div>
-              <p className="subtitle" style={{ margin: 0 }}>{g.when}</p>
-              <ol style={{ paddingRight: 20, display: "flex", flexDirection: "column", gap: 6 }}>
-                {g.steps.map((s, i) => (
-                  <li key={i} style={{ fontSize: 13 }}>{s}</li>
+              <p className="subtitle subtitle-no-margin">{g.when}</p>
+              <ol className="guide-steps">
+                {g.steps.map((step, i) => (
+                  <li key={i} className="guide-step">
+                    {step.copy ? (
+                      <>
+                        <span className="step-text">{step.text}</span>
+                        <div className="code-with-copy">
+                          <code className="code-block">{step.copy}</code>
+                          <CopyButton text={step.copy} />
+                        </div>
+                      </>
+                    ) : (
+                      <span className="step-text">{step.text}</span>
+                    )}
+                  </li>
                 ))}
               </ol>
             </div>
@@ -156,7 +198,7 @@ export default function ConnectPage() {
         </div>
       ))}
 
-      <div style={{ marginTop: 16 }}>
+      <div className="guide-card">
         <Card title="نکته‌ی مهم">
           <p className="subtitle" style={{ margin: 0 }}>
             آدرسی که در صفحه‌ی «ساخت APK» وارد می‌کنی، به‌صورت رمزنگاری‌شده (AES-GCM) داخل فایل APK تزریق می‌شود

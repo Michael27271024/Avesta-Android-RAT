@@ -1,18 +1,18 @@
 import type { DeviceRow } from "../../shared/types";
 
 const FLAGS: Record<string, string> = {
-  IR: "🇮🇷 ایران",
-  US: "🇺🇸 USA",
-  GB: "🇬🇧 UK",
-  DE: "🇩🇪 آلمان",
-  FR: "🇫🇷 فرانسه",
-  RU: "🇷🇺 روسیه",
-  TR: "🇹🇷 ترکیه",
-  IN: "🇮🇳 هند",
-  CN: "🇨🇳 چین",
-  AE: "🇦🇪 امارات",
-  IQ: "🇮🇶 عراق",
-  SA: "🇸🇦 عربستان",
+  IR: "IR · ایران",
+  US: "US · USA",
+  GB: "GB · UK",
+  DE: "DE · آلمان",
+  FR: "FR · فرانسه",
+  RU: "RU · روسیه",
+  TR: "TR · ترکیه",
+  IN: "IN · هند",
+  CN: "CN · چین",
+  AE: "AE · امارات",
+  IQ: "IQ · عراق",
+  SA: "SA · عربستان",
 };
 
 function flagOf(code?: string): string {

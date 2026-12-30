@@ -392,9 +392,17 @@ dotnet msbuild "SpyNote V6.4\SpyNote V6.4\SpyNote V6.4.vbproj" /t:Build /p:Confi
 
 **لانچر یکپارچه (ریشه):**
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\Avesta.ps1               # دسکتاپ (Electron)
-powershell -ExecutionPolicy Bypass -File .\Avesta.ps1 -Mode web     # پیش‌نمایش وب (http://localhost:4173)
-powershell -ExecutionPolicy Bypass -File .\Avesta.ps1 -BuildOnly    # فقط بیلد
+# دسکتاپ (Electron) — حالت پیش‌فرض
+powershell -ExecutionPolicy Bypass -File .\Avesta.ps1
+
+# پیش‌نمایش وب (http://localhost:4173)
+powershell -ExecutionPolicy Bypass -File .\Avesta.ps1 -Mode web
+
+# فقط بیلد (بدون اجرا)
+powershell -ExecutionPolicy Bypass -File .\Avesta.ps1 -BuildOnly
+
+# اجرا با دسترسی ادمین (برای فایروال و پورت‌ها)
+powershell -ExecutionPolicy Bypass -File .\Avesta.ps1 -Admin
 ```
 
 > **امتیاز:** لانچر به‌طور خودکار سطح دسترسی را به ارث می‌برد — اگر با ادمین اجرا شود، برنامه هم با ادمین اجرا می‌شود؛ وگرنه عادی. با پرچم `-Admin` می‌توانید ارتفاع (elevation) را اجباری کنید.
@@ -418,6 +426,25 @@ npm run dist
 ```
 
 خروجی در پوشه‌ی `release/` ساخته می‌شود (مثلاً `Avesta Android RAT Setup 1.0.0.exe`).
+
+---
+
+### چک‌لیست راه‌اندازی سریع (کپی‌پیست)
+
+```powershell
+# ۱. ورود به پوشه‌ی پروژه
+cd "C:\Avesta Android RAT"
+
+# ۲. نصب وابستگی‌ها
+cd AvestaAndroidRAT-Desktop
+npm install
+
+# ۳. بیلد و اجرا
+powershell -ExecutionPolicy Bypass -File ..\Avesta.ps1
+
+# ۴. (اختیاری) باز کردن پورت 7744 در فایروال
+netsh advfirewall firewall add rule name="Avesta Server" dir=in action=allow protocol=TCP localport=7744
+```
 
 ---
 
@@ -456,13 +483,118 @@ npm run dist
 
 ## 🔌 اتصال از اینترنت (Tunnel)
 
-برای کنترل از بیرون از شبکه‌ی محلی، باید `ور را از طریق یک Tunnel (تانل) در معرض اینترنت قرار دهید:
+برای کنترل از بیرون از شبکه‌ی محلی، باید سرور را از طریق یک Tunnel (تانل) در معرض اینترنت قرار دهید. پنج روش زیر وجود دارد — هر کدام برای یک سناریوی خاص مناسب است.
+
+### روش ۱: Cloudflare Tunnel (پیشنهادی — دامنه ثابت)
+
+مناسب وقتی یک دامنه دارید و می‌خواهید سرور روی اینترنت در دسترس باشد بدون نیاز به IP عمومی.
 
 ```powershell
+# ۱. نصب cloudflared
+winget install Cloudflare.cloudflared
+
+# ۲. احراز هویت در Cloudflare
+cloudflared tunnel login
+
+# ۳. ساخت تونل
+cloudflared tunnel create avesta
+
+# ۴. وصل کردن دامنه به تونل (c2.example.com را با دامنه‌ی خود جایگزین کنید)
+cloudflared tunnel route dns avesta c2.example.com
+
+# ۵. اجرای تونل به سمت پنل (پورت 7744)
+cloudflared tunnel run --url http://127.0.0.1:7744 avesta
+```
+
+سپس در تنظیمات برنامه، آدرس سرور را `c2.example.com` و پورت `443` بگذارید. در صفحه‌ی «ساخت APK» همان آدرس را وارد کنید تا داخل کلاینت تزریق شود.
+
+---
+
+### روش ۲: Tailscale / ZeroTier (شبکه خصوصی — امن‌ترین)
+
+مناسب وقتی فقط دستگاه‌های خودتان باید وصل شوند (آزمایشگاه/تست شخصی) و نمی‌خواهید چیزی عمومی باشد.
+
+```powershell
+# ۱. نصب Tailscale روی پنل و گوشی (Play Store / APK)
+# ۲. لاگین با یک اکانت در هر دو دستگاه
+# ۳. مشاهده‌ی IP خصوصی پنل
+tailscale ip -4
+# خروجی مثال: 100.x.y.z
+```
+
+در تنظیمات برنامه، آدرس سرور را همان `100.x.y.z` بگذارید. در «ساخت APK» همان IP را وارد کنید؛ کلاینت فقط داخل شبکه‌ی خصوصی وصل می‌شود.
+
+---
+
+### روش ۳: VPS با IP عمومی (استقرار جدی)
+
+مناسب وقتی سرور باید مستقل و همیشه روشن باشد و دامنه/گواهی TLS دارید.
+
+```powershell
+# ۱. نصب Node.js روی VPS (Ubuntu/Debian)
+curl -fsSL https://deb.nodesource.com/setup_18.x | sudo -E bash -
+sudo apt-get install -y nodejs
+
+# ۲. کپی کردن پروژه روی VPS
+scp -r . user@your-vps-ip:~/avesta-rat
+ssh user@your-vps-ip "cd ~/avesta-rat/AvestaAndroidRAT-Desktop && npm install && npm run build"
+
+# ۳. اجرای سرور
+cd ~/avesta-rat/AvestaAndroidRAT-Desktop
+node dist-electron/server/index.js
+
+# ۴. (اختیاری) قرار دادن پشت Nginx/Caddy با TLS
+# ۵. اشاره کردن DNS دامنه به IP سرور
+```
+
+در «ساخت APK» آدرس دامنه + پورت `443` را وارد کنید.
+
+---
+
+### روش ۴: ngrok (تست موقت)
+
+فقط برای تست سریع؛ آدرس هر بار عوض می‌شود و برای استفاده‌ی دائم مناسب نیست.
+
+```powershell
+# ۱. نصب ngrok و ساخت اکانت
+# ۲. اجرای تونل روی پورت 7744
 ngrok tcp 7744
 ```
 
-سپس آدرس خروجی (مثلاً `0.tcp.ngrok.io:12345`) را به‌عنوان **IP/پورت** در صفحه‌ی ساخت وارد کنید.
+آدرس عمومی که ngrok می‌دهد (مثلاً `0.tcp.ngrok.io:12345`) را کپی کنید و همان آدرس را در «ساخت APK» وارد کنید تا در کلاینت تزریق شود.
+
+---
+
+### روش ۵: شبکه محلی (LAN/Wi-Fi)
+
+مناسب وقتی گوشی و پنل روی یک Wi-Fi هستند (خانه/آزمایشگاه).
+
+```powershell
+# ۱. تشخیص IP محلی سیستم
+ipconfig
+# یا از دکمه «تشخیص IP محلی» در صفحه‌ی راهنمای اتصال استفاده کنید
+# خروجی مثال: 192.168.1.5
+
+# ۲. باز کردن پورت در فایروال ویندوز
+netsh advfirewall firewall add rule name="Avesta Server" dir=in action=allow protocol=TCP localport=7744
+```
+
+در تنظیمات، آدرس سرور را همان IP محلی بگذارید. در «ساخت APK» همان IP را وارد کنید.
+
+---
+
+### تنظیم آدرس سرور در پنل
+
+پس از انتخاب روش تونل، آدرس سرور را در پنل ذخیره کنید:
+
+```powershell
+# از طریق صفحه‌ی «راهنمای اتصال» در پنل:
+# ۱. IP محلی را تشخیص دهید
+# ۲. دکمه «ذخیره به‌عنوان آدرس سرور» را بزنید
+# ۳. در صفحه‌ی «ساخت APK» همان آدرس را وارد کنید
+```
+
+آدرسی که در صفحه‌ی «ساخت APK» وارد می‌کنید، به‌صورت رمزنگاری‌شده (AES-GCM) داخل فایل APK تزریق می‌شود و در متن ساده‌ی APK دیده نمی‌شود. کلاینت هنگام اجرا آن را می‌خواند و به همان آدرس وصل می‌شود.
 
 ---
 

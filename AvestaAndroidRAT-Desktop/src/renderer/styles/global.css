@@ -116,3 +116,86 @@ html {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
+
+/* ============================================================
+   ConnectPage — راهنمای اتصال
+   ============================================================ */
+.connect-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.guide-card {
+  animation: fadeUp 0.4s var(--ease) both;
+}
+
+.guide-steps {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.guide-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.step-text {
+  flex: 1;
+  color: var(--text-dim);
+}
+
+.code-with-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.code-block {
+  background: #0d0d15;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-family: "Consolas", "Cascadia Code", "Fira Code", monospace;
+  font-size: 0.85rem;
+  color: var(--cyan);
+  white-space: pre-wrap;
+  word-break: break-all;
+  min-width: 120px;
+  max-width: 320px;
+}
+
+.copy-btn {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s var(--ease);
+  white-space: nowrap;
+}
+
+.copy-btn:hover {
+  border-color: var(--violet);
+  color: var(--violet-bright);
+  background: var(--surface);
+}
+
+.copy-btn:active {
+  transform: scale(0.96);
+}

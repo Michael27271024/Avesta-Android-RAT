@@ -65,19 +65,19 @@ export default function BuildPage() {
                     <small>پورت {j.port} · {j.builds} نسخه</small>
                   </div>
                   <Badge tone={statusTone[j.status]}>{statusLabel[j.status]}</Badge>
-                  {j.status === "error" && j.error && <div className="build-output error">⚠️ {j.error}</div>}
-                  {j.outputPath && <div className="build-output">📦 {j.outputPath}</div>}
+                  {j.status === "error" && j.error && <div className="build-output error">! {j.error}</div>}
+                  {j.outputPath && <div className="build-output">فایل: {j.outputPath}</div>}
                   {j.outputPath && (
                     <>
-                      <Button variant="ghost" onClick={() => window.avesta.explorer.show(j.outputPath!)}>📂 نمایش در اکسپلورر</Button>
-                      <Button variant="ghost" onClick={() => { window.avesta.explorer.copy(j.outputPath!); window.avesta.explorer.open(j.outputPath!); }}>🔗 اشتراک‌گذاری</Button>
+                      <Button variant="ghost" onClick={() => window.avesta.explorer.show(j.outputPath!)}>نمایش در اکسپلورر</Button>
+                      <Button variant="ghost" onClick={() => { window.avesta.explorer.copy(j.outputPath!); window.avesta.explorer.open(j.outputPath!); }}>اشتراک‌گذاری</Button>
                     </>
                   )}
                   <Button variant="ghost" onClick={() => start(j.id)} disabled={j.status === "building"}>
                     ساخت دوباره
                   </Button>
                   <Button variant="danger" onClick={() => remove(j.id)} disabled={j.status === "building"}>
-                    🗑 حذف
+                    حذف
                   </Button>
                 </div>
               ))}
@@ -110,9 +110,9 @@ export default function BuildPage() {
             <label className="field">
               <span className="field-label">قالب ظاهری</span>
               <select className="input" value={template} onChange={(e) => setTemplate(e.target.value)}>
-                {templates.length === 0 && <option value="instagram-vip">📸 Instagram VIP</option>}
+                {templates.length === 0 && <option value="instagram-vip">Instagram VIP</option>}
                 {templates.map((t) => (
-                  <option key={t.id} value={t.id}>{t.emoji} {t.name}</option>
+                  <option key={t.id} value={t.id}>{t.name}</option>
                 ))}
               </select>
             </label>

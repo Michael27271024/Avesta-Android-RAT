@@ -708,3 +708,54 @@ select.input {
 
 /* backend note / misc */
 .backend-note { opacity: 0.75; }
+
+/* ============ Tunnel tabs (SettingsPage) ============ */
+.tunnel-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tunnel-tab {
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background var(--dur), color var(--dur), border-color var(--dur);
+}
+.tunnel-tab:hover {
+  background: var(--violet);
+  color: #fff;
+  border-color: var(--violet);
+}
+.tunnel-tab.active {
+  background: var(--violet);
+  color: #fff;
+  border-color: var(--violet-bright);
+  box-shadow: 0 0 0 1px rgba(124, 92, 246, 0.35);
+}
+.tab-icon {
+  margin-left: 6px;
+}
+
+/* ============ Connect page guides ============ */
+.subtitle-no-margin {
+  margin: 0;
+}
+.guide-card {
+  margin-top: 16px;
+}
+.guide-steps {
+  padding-right: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 0;
+  list-style-position: inside;
+}
+.guide-steps li {
+  font-size: 13px;
+}

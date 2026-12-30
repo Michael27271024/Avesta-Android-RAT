@@ -69,7 +69,7 @@ export default function FilesPage() {
           <div className="file-grid">
             {files.map((f) => (
               <div key={f.id} className="file-item">
-                <span className="file-ico">{f.kind === "folder" ? "🗀" : "📄"}</span>
+                <span className="file-ico">{f.kind === "folder" ? "▣" : "▤"}</span>
                 <div className="file-meta">
                   <strong>{f.name}</strong>
                   <small>{f.size} · {f.modified}</small>

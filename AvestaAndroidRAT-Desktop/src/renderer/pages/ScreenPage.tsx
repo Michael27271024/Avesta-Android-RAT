@@ -51,7 +51,7 @@ export default function ScreenPage() {
             <span className="field-label">شناسه‌ی دستگاه</span>
             <input className="input" dir="ltr" value={deviceId} onChange={(e) => setDeviceId(e.target.value)} />
           </label>
-          <Button onClick={request}>📸 دریافت اسکرین‌شات</Button>
+          <Button onClick={request}>دریافت اسکرین‌شات</Button>
         </div>
       </Card>
     </div>
