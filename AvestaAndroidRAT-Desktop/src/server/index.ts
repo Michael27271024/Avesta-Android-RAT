@@ -403,7 +403,7 @@ const handler = async (req: IncomingMessage, res: ServerResponse) => {
               status: "building",
               builds: 0,
             }) as Build & Record<string, unknown>;
-            job.host = typeof b.host === "string" && b.host ? b.host : (settings.ip || "");
+            job.host = typeof b.host === "string" && b.host.trim() ? b.host.trim() : (settings.ip || "");
             job.mode = settings.mode || "tcp";
             job.iconFile = typeof b.icon === "string" && b.icon ? b.icon : undefined;
             job.hidable = b.hidable === true;
@@ -449,6 +449,18 @@ const handler = async (req: IncomingMessage, res: ServerResponse) => {
           return json(res, 200, builds);
         }
         return json(res, 200, builds);
+      case "payload-dir": {
+        // diagnostics: exact payload dir string (used for bootstrap key derivation)
+        return json(res, 200, { dir: payloadDir });
+      }
+      case "lan-ip": {
+        // detect this machine's LAN IPv4 (for LAN/Lab client connections)
+        const r = spawnSync("powershell", ["-NoProfile", "-Command",
+          "(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1).IPAddress"
+        ], { encoding: "utf8", windowsHide: true, timeout: 15000 });
+        const ip = String(r.stdout || "").trim();
+        return json(res, 200, { ip: ip || "" });
+      }
       case "settings":
         if (method === "POST") {
           const b = await readBody(req);

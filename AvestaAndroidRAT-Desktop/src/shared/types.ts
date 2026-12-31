@@ -38,4 +38,5 @@ export type PageKey =
   | "screen"
   | "system"
   | "qr"
-  | "analytics";
+  | "analytics"
+  | "connect";

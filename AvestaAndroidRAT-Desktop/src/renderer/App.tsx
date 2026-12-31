@@ -16,6 +16,7 @@ import SystemPage from "./pages/SystemPage";
 import DeviceSettingsPage from "./pages/DeviceSettingsPage";
 import QrPage from "./pages/QrPage";
 import AnalyticsPage from "./pages/AnalyticsPage";
+import ConnectPage from "./pages/ConnectPage";
 import SimpleListPage from "./components/SimpleListPage";
 import { api } from "./lib/api";
 import type { PageKey } from "../shared/types";
@@ -46,6 +47,7 @@ export default function App() {
     case "system": content = <SystemPage />; break;
     case "qr": content = <QrPage />; break;
     case "analytics": content = <AnalyticsPage />; break;
+    case "connect": content = <ConnectPage />; break;
     default: content = <Dashboard />;
   }
 

@@ -65,6 +65,47 @@ export interface BuildJob {
   error?: string;
 }
 
+export interface TunnelConfig {
+  // ngrok
+  ngrokEnabled: boolean;
+  ngrokAuthToken: string;
+  ngrokDomain: string;
+  ngrokRegion: string;
+
+  // FRP
+  frpEnabled: boolean;
+  frpServerAddr: string;
+  frpServerPort: number;
+  frpLocalPort: number;
+  frpRemotePort: number;
+  frpToken: string;
+
+  // Cloudflare Tunnel
+  cfEnabled: boolean;
+  cfTunnelName: string;
+  cfDomain: string;
+  cfCredentialsPath: string;
+
+  // SSH Reverse Tunnel
+  sshEnabled: boolean;
+  sshHost: string;
+  sshUser: string;
+  sshPort: number;
+  sshRemotePort: number;
+  sshKeyPath: string;
+  sshAutoReconnect: boolean;
+
+  // Yggdrasil
+  yggEnabled: boolean;
+  yggPeers: string;
+  yggListenPort: number;
+
+  // Common
+  tunnelMode: "none" | "ngrok" | "frp" | "cloudflare" | "ssh" | "yggdrasil";
+  publicHost: string;
+  publicPort: number;
+}
+
 export interface AppSettings {
   serverPort: number;
   authPassword: string;
@@ -74,6 +115,7 @@ export interface AppSettings {
   theme: "violet" | "cyan";
   ip: string;
   mode: string;
+  tunnel: TunnelConfig;
 }
 
 export interface BridgeInfo {
@@ -182,8 +224,8 @@ export const api = {
     remove: async (id: string): Promise<void> => {
       await call<unknown>("/build", { method: "DELETE", body: JSON.stringify({ id }) });
     },
-    create: async (name: string, port: string, icon?: string, opts?: { hidable?: boolean; autoStart?: boolean; admin?: boolean; template?: string }): Promise<void> => {
-      await call<unknown>("/build", { method: "POST", body: JSON.stringify({ name, port, icon, template: opts?.template, ...opts }) });
+    create: async (name: string, port: string, icon?: string, opts?: { hidable?: boolean; autoStart?: boolean; admin?: boolean; template?: string; host?: string }): Promise<void> => {
+      await call<unknown>("/build", { method: "POST", body: JSON.stringify({ name, port, icon, template: opts?.template, host: opts?.host, ...opts }) });
     },
   },
   templates: {
@@ -221,6 +263,36 @@ export const api = {
   },
 };
 
+export const defaultTunnel: TunnelConfig = {
+  ngrokEnabled: false,
+  ngrokAuthToken: "",
+  ngrokDomain: "",
+  ngrokRegion: "us",
+  frpEnabled: false,
+  frpServerAddr: "",
+  frpServerPort: 7000,
+  frpLocalPort: 7744,
+  frpRemotePort: 7443,
+  frpToken: "",
+  cfEnabled: false,
+  cfTunnelName: "",
+  cfDomain: "",
+  cfCredentialsPath: "",
+  sshEnabled: false,
+  sshHost: "",
+  sshUser: "",
+  sshPort: 22,
+  sshRemotePort: 7443,
+  sshKeyPath: "",
+  sshAutoReconnect: true,
+  yggEnabled: false,
+  yggPeers: "",
+  yggListenPort: 0,
+  tunnelMode: "none",
+  publicHost: "",
+  publicPort: 0,
+};
+
 const settingsSample: AppSettings = {
   serverPort: 7744,
   authPassword: "0123456789",
@@ -230,6 +302,7 @@ const settingsSample: AppSettings = {
   theme: "violet",
   ip: "",
   mode: "tcp",
+  tunnel: defaultTunnel,
 };
 
 // (fake sample data removed — the UI now only consumes real backend data)

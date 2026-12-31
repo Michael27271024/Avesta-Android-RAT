@@ -25,12 +25,14 @@ export default function BuildPage() {
   const [admin, setAdmin] = useState(false);
   const [template, setTemplate] = useState("instagram-vip");
   const [templates, setTemplates] = useState<{ id: string; name: string; emoji: string; description: string }[]>([]);
+  const [host, setHost] = useState("");
 
   const refresh = () => api.build.list().then(setJobs);
 
   useEffect(() => {
     refresh();
     api.templates.list().then(setTemplates);
+    api.settings.get().then((s) => { if (s.ip) setHost(s.ip); });
   }, []);
 
   const start = async (id: string) => {
@@ -90,6 +92,10 @@ export default function BuildPage() {
               <input className="input" placeholder="client_v3" value={name} onChange={(e) => setName(e.target.value)} />
             </label>
             <label className="field">
+              <span className="field-label">آدرس سرور (IP یا دامنه — داخل کلاینت تزریق می‌شود)</span>
+              <input className="input" dir="ltr" value={host} onChange={(e) => setHost(e.target.value)} placeholder="مثلاً 192.168.1.5 یا c2.example.com" />
+            </label>
+            <label className="field">
               <span className="field-label">پورت سرور</span>
               <input className="input" value={port} onChange={(e) => setPort(e.target.value)} />
             </label>
@@ -115,7 +121,7 @@ export default function BuildPage() {
               <label className="toggle-row"><span>شروع خودکار</span><input type="checkbox" className="toggle" checked={autoStart} onChange={(e) => setAutoStart(e.target.checked)} /></label>
               <label className="toggle-row"><span>مدیر دستگاه (ضدحذف)</span><input type="checkbox" className="toggle" checked={admin} onChange={(e) => setAdmin(e.target.checked)} /></label>
             </div>
-            <Button onClick={async () => { if (!name.trim()) return; await api.build.create(name.trim(), port.trim(), icon.trim() || undefined, { hidable, autoStart, admin, template }); setName(""); setIcon(""); setHidable(false); setAutoStart(false); setAdmin(false); refresh(); setTimeout(refresh, 3000); }}>
+            <Button onClick={async () => { if (!name.trim()) return; await api.build.create(name.trim(), port.trim(), icon.trim() || undefined, { hidable, autoStart, admin, template, host: host.trim() }); setName(""); setIcon(""); setHidable(false); setAutoStart(false); setAdmin(false); refresh(); setTimeout(refresh, 3000); }}>
               شروع ساخت
             </Button>
           </div>

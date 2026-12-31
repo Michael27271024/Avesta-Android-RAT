@@ -24,6 +24,7 @@ const NAV: { key: PageKey; label: string; icon: string }[] = [
   { key: "qr", label: "QR-Login", icon: "📱" },
   { key: "settings-device", label: "تنظیمات دستگاه", icon: "⚙" },
   { key: "settings", label: "تنظیمات سرور", icon: "⚙" },
+  { key: "connect", label: "راهنمای اتصال", icon: "🔗" },
 ];
 
 export default function Sidebar({
