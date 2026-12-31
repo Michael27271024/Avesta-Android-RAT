@@ -234,9 +234,10 @@ Namespace SN.Sockets.Avesta.Client
                                 SyncLock obj
                                     Me.Socket.RequestData.Add(passData)
                                 End SyncLock
-                                While Not passData.wait
-                                    Thread.Sleep(1)
-                                End While
+                                ' F-41: replace 1ms busy-wait with a ManualResetEvent —
+                                ' the reader thread parks in the kernel until the request
+                                ' completes instead of spinning the core.
+                                passData.WaitSignal.WaitOne(-1)
                                 Me.MemoryStream.Dispose()
                                 Me.MemoryStream = New MemoryStream()
                                 Me.Maxsize = -1L

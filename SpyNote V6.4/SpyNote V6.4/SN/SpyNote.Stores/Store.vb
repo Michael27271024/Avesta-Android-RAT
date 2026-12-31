@@ -1,4 +1,4 @@
-Imports Microsoft.VisualBasic.CompilerServices
+﻿Imports Microsoft.VisualBasic.CompilerServices
 Imports System.Drawing.Drawing2D
 Imports System.Globalization
 Imports System.IO
@@ -682,9 +682,11 @@ IL_4A2:
         End Function
 
         Private Function FormatImg(s As String) As Bitmap
-            Dim buffer As Byte() = Convert.FromBase64String(s)
-            Dim memoryStream As MemoryStream = New MemoryStream(buffer)
-            Dim bitmap As Bitmap = New Bitmap(Image.FromStream(memoryStream))
+            ' F-50: capped, exception-safe decode for any wire-supplied image
+            Dim bitmap As Bitmap = SN.Data.SafeBitmap(Convert.FromBase64String(s))
+            If bitmap Is Nothing Then
+                Return Nothing
+            End If
             Dim pen As Pen = New Pen(Color.FromArgb(255, 45, 45, 48), 2.0F)
             Dim result As Bitmap
             Using bitmap2 As Bitmap = New Bitmap(bitmap.Width - 1, bitmap.Height - 3)
@@ -699,7 +701,7 @@ IL_4A2:
                         End Using
                     End Using
                 End Using
-                memoryStream.Dispose()
+                bitmap.Dispose() ' F-50: stream is gone — dispose the decoded source instead
                 result = New Bitmap(bitmap2)
             End Using
             Return result
@@ -709,24 +711,27 @@ IL_4A2:
             Dim s As String = My.Resources.Resources.aBitmap.ToString()
             Dim flag As Boolean = Operators.CompareString(v, "-1", False) <> 0 Or Operators.CompareString(v, "", False) = 0
             If flag Then
-                Dim buffer As Byte() = Convert.FromBase64String(v)
-                Dim memoryStream As MemoryStream = New MemoryStream(buffer)
-                Dim bitmap As Bitmap = New Bitmap(Image.FromStream(memoryStream))
-                Dim width As Integer = bitmap.Size.Width
-                Dim height As Integer = bitmap.Size.Height
-                Dim flag2 As Boolean = width = xx And height = yy
-                If flag2 Then
-                    s = v
+                ' F-50: capped decode, discard invalid wallpaper payloads
+                Dim bitmap As Bitmap = SN.Data.SafeBitmap(Convert.FromBase64String(v))
+                If bitmap IsNot Nothing Then
+                    Dim width As Integer = bitmap.Size.Width
+                    Dim height As Integer = bitmap.Size.Height
+                    Dim flag2 As Boolean = width = xx And height = yy
+                    If flag2 Then
+                        s = v
+                    End If
+                    bitmap.Dispose()
                 End If
-                memoryStream.Dispose()
             End If
             Return Store.FormatImg(s)
         End Function
 
         Private Function mFormatImg(s As String) As Bitmap
-            Dim buffer As Byte() = Convert.FromBase64String(s)
-            Dim memoryStream As MemoryStream = New MemoryStream(buffer)
-            Dim bitmap As Bitmap = New Bitmap(Image.FromStream(memoryStream))
+            ' F-50: capped, exception-safe decode for any wire-supplied image
+            Dim bitmap As Bitmap = SN.Data.SafeBitmap(Convert.FromBase64String(s))
+            If bitmap Is Nothing Then
+                Return Nothing
+            End If
             Dim result As Bitmap
             Using bitmap2 As Bitmap = New Bitmap(bitmap.Width - 3, bitmap.Height - 3)
                 Using graphics As Graphics = Graphics.FromImage(bitmap2)
@@ -739,7 +744,7 @@ IL_4A2:
                         End Using
                     End Using
                 End Using
-                memoryStream.Dispose()
+                bitmap.Dispose() ' F-50: stream is gone — dispose the decoded source instead
                 result = New Bitmap(bitmap2)
             End Using
             Return result
@@ -749,16 +754,17 @@ IL_4A2:
             Dim s As String = My.Resources.Resources.aBitmap.ToString()
             Dim flag As Boolean = Operators.CompareString(v, "-1", False) <> 0 Or Operators.CompareString(v, "", False) = 0
             If flag Then
-                Dim buffer As Byte() = Convert.FromBase64String(v)
-                Dim memoryStream As MemoryStream = New MemoryStream(buffer)
-                Dim bitmap As Bitmap = New Bitmap(Image.FromStream(memoryStream))
-                Dim width As Integer = bitmap.Size.Width
-                Dim height As Integer = bitmap.Size.Height
-                Dim flag2 As Boolean = width = xx And height = yy
-                If flag2 Then
-                    s = v
+                ' F-50: capped decode, discard invalid wallpaper payloads
+                Dim bitmap As Bitmap = SN.Data.SafeBitmap(Convert.FromBase64String(v))
+                If bitmap IsNot Nothing Then
+                    Dim width As Integer = bitmap.Size.Width
+                    Dim height As Integer = bitmap.Size.Height
+                    Dim flag2 As Boolean = width = xx And height = yy
+                    If flag2 Then
+                        s = v
+                    End If
+                    bitmap.Dispose()
                 End If
-                memoryStream.Dispose()
             End If
             Return Store.mFormatImg(s)
         End Function

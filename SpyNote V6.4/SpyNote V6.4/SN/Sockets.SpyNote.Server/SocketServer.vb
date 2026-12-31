@@ -162,6 +162,7 @@ IL_1F9:
                     Dim flag3 As Boolean = passData IsNot Nothing
                     If flag3 Then
                         passData.wait = True
+                        passData.WaitSignal.Set() ' F-41: wake the parked reader thread
                         Data.Data_0(New Object() {passData.client, passData.byte_0})
                     End If
                     Thread.Sleep(1)

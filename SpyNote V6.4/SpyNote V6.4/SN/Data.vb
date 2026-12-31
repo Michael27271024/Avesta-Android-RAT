@@ -15,6 +15,27 @@ Namespace SN
 
         Public Delegate Sub Delegate0(ParametersObject As Object)
 
+        ' F-50: decode an untrusted image stream with hard caps — max 8192 px on
+        ' either side and a GDI+ failure must degrade to Nothing, never crash
+        ' the UI thread with an oversized or corrupt frame.
+        Friend Shared Function SafeBitmap(buffer As Byte()) As Bitmap
+            Try
+                If buffer Is Nothing OrElse buffer.Length = 0 OrElse buffer.Length > 33554432 Then
+                    Return Nothing
+                End If
+                Using ms As MemoryStream = New MemoryStream(buffer)
+                    Using img As Image = Image.FromStream(ms)
+                        If img.Width > 8192 OrElse img.Height > 8192 Then
+                            Return Nothing
+                        End If
+                        Return New Bitmap(img)
+                    End Using
+                End Using
+            Catch
+                Return Nothing
+            End Try
+        End Function
+
         Friend Class Cc
             Public Shared iii As Data.Cc
 
@@ -139,6 +160,15 @@ Namespace SN
                 Dim flag2 As Boolean = array.Length <> 2
                 If Not flag2 Then
                     Dim array2 As String() = Store.Encoding().GetString(CType(array.GetValue(0), Byte())).Split(New String() {Data.SplitData}, StringSplitOptions.None)
+                    ' F-21: every handler below indexes array2 up to (11); a malformed
+                    ' or truncated login frame must never reach them. Pad with "".
+                    If array2.Length < 12 Then
+                        Dim padded(11) As String
+                        For pi As Integer = 0 To 11
+                            padded(pi) = If(pi < array2.Length, array2(pi), "")
+                        Next
+                        array2 = padded
+                    End If
                     Try
                         BackendBridge.PushFrame(array2)
                     Catch
@@ -523,7 +553,9 @@ Namespace SN
                                                                 Catch
                                                                 End Try
                                                                 Dim stream As MemoryStream = New MemoryStream(buffer)
-                                                                Dim bitmap As Bitmap = New Bitmap(Image.FromStream(stream))
+                                                                ' F-50: capped decode via SafeBitmap
+                                                                Dim bitmap As Bitmap = Data.SafeBitmap(buffer)
+                                                                If bitmap IsNot Nothing Then
                                                                 Dim imagee As Image = CType(bitmap.Clone(), Image)
                                                                 cameraManager4.TempImage.Image = imagee
                                                                 Dim flag55 As Boolean = cameraManager4.NumRotate > 1
@@ -554,6 +586,7 @@ Namespace SN
                                                                 If flag60 Then
                                                                     cameraManager4.TFPS.Enabled = True
                                                                 End If
+                                                                End If ' F-50: skip this frame when decode failed
                                                             End If
                                                         Else
                                                             socketClient.Close(False)
@@ -598,7 +631,12 @@ Namespace SN
                                                                     If flag65 Then
                                                                         microphone3.Packet = 0L
                                                                         Dim fileName As String = Store.Resources(1) + "\Imports\PlayerJava\PlayerJava.jar"
-                                                                        Dim arguments As String = String.Concat(New String() {array2(3).Trim(), Strings.Space(1), "0", Strings.Space(1), array2(2).Trim(), Strings.Space(1), Conversions.ToString(Store.udpPortIsReady)})
+                                                                        ' F-47: both values come off the wire — quote them and
+                                                                        ' strip shell metacharacters so they can never inject
+                                                                        ' extra java arguments.
+                                                                        Dim micArg As String = array2(3).Trim().Replace("""", "").Replace("'", "")
+                                                                        Dim camArg As String = array2(2).Trim().Replace("""", "").Replace("'", "")
+                                                                        Dim arguments As String = String.Concat(New String() {"""", micArg, """", Strings.Space(1), "0", Strings.Space(1), """", camArg, """", Strings.Space(1), Conversions.ToString(Store.udpPortIsReady)})
                                                                         Dim id As Integer = Process.Start(New ProcessStartInfo() With {.FileName = fileName, .Arguments = arguments, .WindowStyle = ProcessWindowStyle.Hidden}).Id
                                                                         microphone3.pid = id
                                                                         Data.PublicPID = id
@@ -674,12 +712,20 @@ Namespace SN
                                                                                     If flag72 Then
                                                                                         Dim flag73 As Boolean = file_Manager3.ViewManager.SelectedRows.Count = 1 And Operators.CompareString(file_Manager3.TEXTPATH.Text, array2(2), False) = 0
                                                                                         If flag73 Then
-                                                                                            Dim left3 As String = Conversions.ToString(file_Manager3.ViewManager.Rows(Conversions.ToInteger(array2(4))).Cells(1).Value)
+                                                                                            ' F-49: row index comes off the wire — validate it
+                                                                                            Dim rowIndex2 As Integer = Conversions.ToInteger(array2(4))
+                                                                                            If rowIndex2 < 0 OrElse rowIndex2 >= file_Manager3.ViewManager.Rows.Count Then
+                                                                                                Exit Sub
+                                                                                            End If
+                                                                                            Dim left3 As String = Conversions.ToString(file_Manager3.ViewManager.Rows(rowIndex2).Cells(1).Value)
                                                                                             Dim flag74 As Boolean = Operators.CompareString(left3, array2(3), False) = 0
                                                                                             If flag74 Then
                                                                                                 Dim buffer2 As Byte() = CType(array.GetValue(1), Byte())
-                                                                                                Dim stream2 As MemoryStream = New MemoryStream(buffer2)
-                                                                                                Dim bitmap3 As Bitmap = New Bitmap(Image.FromStream(stream2))
+                                                                                                ' F-50: capped decode
+                                                                                                Dim bitmap3 As Bitmap = Data.SafeBitmap(buffer2)
+                                                                                                If bitmap3 Is Nothing Then
+                                                                                                    Exit Sub
+                                                                                                End If
                                                                                                 Dim format2 As PixelFormat = PixelFormat.Format32bppArgb
                                                                                                 Dim rect As Rectangle = New Rectangle(0, 0, bitmap3.Width, bitmap3.Height)
                                                                                                 Dim bitmapdata As BitmapData = bitmap3.LockBits(rect, ImageLockMode.ReadWrite, format2)
@@ -703,12 +749,20 @@ Namespace SN
                                                                                         If flag72 Then
                                                                                             Dim flag76 As Boolean = file_Manager3.ViewManager.SelectedRows.Count = 1 And Operators.CompareString(file_Manager3.TEXTPATH.Text, array2(2), False) = 0
                                                                                             If flag76 Then
-                                                                                                Dim left4 As String = Conversions.ToString(file_Manager3.ViewManager.Rows(Conversions.ToInteger(array2(4))).Cells(1).Value)
+                                                                                                ' F-49: row index comes off the wire — validate it
+                                                                                                Dim rowIndex3 As Integer = Conversions.ToInteger(array2(4))
+                                                                                                If rowIndex3 < 0 OrElse rowIndex3 >= file_Manager3.ViewManager.Rows.Count Then
+                                                                                                    Exit Sub
+                                                                                                End If
+                                                                                                Dim left4 As String = Conversions.ToString(file_Manager3.ViewManager.Rows(rowIndex3).Cells(1).Value)
                                                                                                 Dim flag77 As Boolean = Operators.CompareString(left4, array2(3), False) = 0
                                                                                                 If flag77 Then
                                                                                                     Dim buffer3 As Byte() = CType(array.GetValue(1), Byte())
-                                                                                                    Dim stream3 As MemoryStream = New MemoryStream(buffer3)
-                                                                                                    Dim bitmap4 As Bitmap = New Bitmap(Image.FromStream(stream3))
+                                                                                                    ' F-50: capped decode
+                                                                                                    Dim bitmap4 As Bitmap = Data.SafeBitmap(buffer3)
+                                                                                                    If bitmap4 Is Nothing Then
+                                                                                                        Exit Sub
+                                                                                                    End If
                                                                                                     Dim format3 As PixelFormat = PixelFormat.Format32bppArgb
                                                                                                     Dim rect3 As Rectangle = New Rectangle(0, 0, bitmap4.Width, bitmap4.Height)
                                                                                                     Dim bitmapdata2 As BitmapData = bitmap4.LockBits(rect3, ImageLockMode.ReadWrite, format3)

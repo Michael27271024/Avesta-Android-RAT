@@ -41,6 +41,23 @@ process.on("uncaughtException", (e) => console.error("[Avesta backend] uncaughtE
 interface V2Session { enc: Buffer; mac: Buffer; createdAt: number; }
 const v2Sessions = new Map<string, V2Session>();
 const V2_TTL_MS = 60 * 60 * 1000; // 1 hour
+const MAX_V2_SESSIONS = 1000; // N-03: cap session map size
+
+function pruneV2Sessions(): void {
+  const nowT = Date.now();
+  for (const [sid, sess] of v2Sessions.entries()) {
+    if (nowT - sess.createdAt > V2_TTL_MS) v2Sessions.delete(sid);
+  }
+  // evict oldest if over cap
+  if (v2Sessions.size > MAX_V2_SESSIONS) {
+    const over = v2Sessions.size - MAX_V2_SESSIONS;
+    let i = 0;
+    for (const [sid] of v2Sessions.entries()) {
+      v2Sessions.delete(sid);
+      if (++i >= over) break;
+    }
+  }
+}
 
 // ---------- state ----------
 interface Device { id: string; imei: string; model: string; android: string; country: string; ip: string; online: boolean; since: string; battery: number; storage: string; }
@@ -84,7 +101,7 @@ let eventLog: Record<string, unknown>[] = [];
 let callRecords: Record<string, unknown>[] = [];
 
 payloadDir = locatePayloadDir();
-const ENABLE_TLS = process.env.AVESTA_TLS === "1";
+const ENABLE_TLS = process.env.AVESTA_TLS !== "0"; // TLS by default (F-35)
 const tlsCreds = ENABLE_TLS ? ensureTlsMaterial(payloadDir) : null;
 
 // process-level safety net: never take the whole panel down on a stray error
@@ -220,9 +237,15 @@ function json(res: ServerResponse, status: number, data: unknown) {
 }
 
 function readBody(req: IncomingMessage): Promise<any> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let body = "";
-    req.on("data", (c: Buffer) => (body += c.toString()));
+    let len = 0;
+    const MAX_BODY = 1024 * 1024; // 1 MiB cap (N-04)
+    req.on("data", (c: Buffer) => {
+      len += c.length;
+      if (len > MAX_BODY) { req.destroy(new Error("body too large")); return; }
+      body += c.toString();
+    });
     req.on("end", () => {
       try {
         resolve(body ? JSON.parse(body) : {});
@@ -230,14 +253,22 @@ function readBody(req: IncomingMessage): Promise<any> {
         resolve({});
       }
     });
+    req.on("error", reject);
   });
 }
 
 function readRaw(req: IncomingMessage): Promise<Buffer> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    req.on("data", (c: Buffer) => chunks.push(c));
+    let len = 0;
+    const MAX_BODY = 1024 * 1024; // 1 MiB cap (N-04)
+    req.on("data", (c: Buffer) => {
+      len += c.length;
+      if (len > MAX_BODY) { req.destroy(new Error("body too large")); return; }
+      chunks.push(c);
+    });
     req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
   });
 }
 
@@ -255,6 +286,7 @@ const handler = async (req: IncomingMessage, res: ServerResponse) => {
   // ---- v2 secure transport (X25519 handshake + sealed envelope) ----
   if (path === "/api/v2/handshake") {
     if (method !== "POST") return json(res, 405, { error: "method not allowed" });
+    pruneV2Sessions(); // N-03: TTL + size cap cleanup
     const b = await readBody(req);
     const clientPubB64 = typeof b?.pub === "string" ? b.pub : "";
     if (!clientPubB64) return json(res, 400, { error: "missing client public key" });
@@ -695,14 +727,21 @@ server.listen(0, HOST, () => {
   console.log(`[Avesta backend] listening on http://${HOST}:${bound} (hash ${AUTH_TOKEN_HASH.slice(0, 8)}…)`);
 });
 
-// UDP audio listener (mirrors the Java audio relay)
+// UDP audio listener (mirrors the Java audio relay) — authenticated only (F-10).
 const udpPort = Number(process.env.AVESTA_UDP_PORT || 1024);
 const udp = dgram.createSocket("udp4");
-udp.on("message", (msg) => {
+udp.on("message", (msg, rinfo) => {
+  // Require a valid auth token prefix: "AVESTA_TOKEN:<hex>" (F-10).
+  const text = msg.toString("utf8").trim();
+  const prefix = "AVESTA_TOKEN:";
+  if (!text.startsWith(prefix)) return;
+  const tok = text.slice(prefix.length);
+  if (!timingSafeEqualHex(sha256Hex(tok), AUTH_TOKEN_HASH)) return;
+  const payload = msg.subarray(prefix.length + tok.length);
   // broadcast audio bytes to ws clients (kind = audio)
-  const meta = JSON.stringify({ type: "frame-meta", kind: "audio", size: msg.length });
+  const meta = JSON.stringify({ type: "frame-meta", kind: "audio", size: payload.length });
   for (const c of wsClients) {
-    try { c.send(meta); c.send(msg); } catch { /* ignore */ }
+    try { c.send(meta); c.send(payload); } catch { /* ignore */ }
   }
 });
 udp.on("error", () => { /* ignore */ });
